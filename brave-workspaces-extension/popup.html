@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Aura Workspaces</title>
+  <link rel="stylesheet" href="sidepanel.css">
+  <style>
+    body {
+      width: 280px;
+      min-height: 260px;
+      padding: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="sidepanel-container">
+    <div class="panel-header">
+      <div class="header-brand">
+        <div class="brand-dot"></div>
+        <span class="brand-title">Aura Workspaces</span>
+      </div>
+      <button class="btn-hibernate" id="btn-hibernate" title="Suspend background tabs">
+        <span>Hibernate RAM</span>
+      </button>
+    </div>
+
+    <div class="workspace-grid" id="workspace-grid">
+      <!-- Injected dynamically -->
+    </div>
+
+    <button class="btn-add-ws" id="btn-open-add-ws">
+      <span>+ Add Workspace</span>
+    </button>
+
+    <div class="tabs-section">
+      <div class="tabs-header">
+        <span class="section-label" id="active-ws-name">Active Tabs</span>
+      </div>
+      <div class="tabs-list" id="tabs-list"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-add-ws">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-title">New Workspace</span>
+        <button class="modal-close" id="modal-close">✕</button>
+      </div>
+      <div class="form-group">
+        <input type="text" class="form-input" id="input-ws-name" placeholder="Workspace name">
+      </div>
+      <div class="form-group">
+        <select class="form-select" id="select-ws-icon">
+          <option value="compass">Compass</option>
+          <option value="code">Code</option>
+          <option value="briefcase">Work</option>
+          <option value="tv">Media</option>
+          <option value="gamepad">Gaming</option>
+          <option value="book">Research</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <div class="color-picker-row" id="color-picker-row">
+          <div class="color-swatch selected" data-color="#a5b4fc" style="background:#a5b4fc;"></div>
+          <div class="color-swatch" data-color="#86efac" style="background:#86efac;"></div>
+          <div class="color-swatch" data-color="#f472b6" style="background:#f472b6;"></div>
+          <div class="color-swatch" data-color="#fed7aa" style="background:#fed7aa;"></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" id="btn-cancel-modal">Cancel</button>
+        <button class="btn-save" id="btn-save-ws">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

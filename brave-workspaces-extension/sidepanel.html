@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aura Workspaces</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <div class="sidepanel-container">
+    <!-- HEADER -->
+    <header class="panel-header">
+      <div class="header-brand">
+        <div class="brand-dot"></div>
+        <span class="brand-title">Aura Workspaces</span>
+      </div>
+      <button class="btn-hibernate" id="btn-hibernate" title="Suspend background tabs to free RAM">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
+        </svg>
+        <span>Hibernate RAM</span>
+      </button>
+    </header>
+
+    <!-- OPERA GX WORKSPACES DOCK -->
+    <div class="section-label">Workspaces</div>
+    <div class="workspace-grid" id="workspace-grid">
+      <!-- Injected dynamically -->
+    </div>
+
+    <button class="btn-add-ws" id="btn-open-add-ws">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+      <span>Create New Workspace</span>
+    </button>
+
+    <!-- ACTIVE WORKSPACE TABS LIST -->
+    <div class="tabs-section">
+      <div class="tabs-header">
+        <span class="section-label" id="active-ws-name">Active Tabs</span>
+        <button class="btn-new-tab" id="btn-create-tab" title="New Tab in this workspace">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>New Tab</span>
+        </button>
+      </div>
+      <div class="tabs-list" id="tabs-list">
+        <!-- Injected dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD WORKSPACE MODAL -->
+  <div class="modal-overlay" id="modal-add-ws">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-title">New Workspace</span>
+        <button class="modal-close" id="modal-close">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Name</label>
+        <input type="text" class="form-input" id="input-ws-name" placeholder="e.g. Finance, Dev, Gaming">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Icon</label>
+        <select class="form-select" id="select-ws-icon">
+          <option value="compass">Compass (General)</option>
+          <option value="code">Code (Development)</option>
+          <option value="briefcase">Briefcase (Work)</option>
+          <option value="tv">Media & Video</option>
+          <option value="gamepad">Gaming</option>
+          <option value="book">Research / Study</option>
+          <option value="zap">Fast & Chill</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Pastel Color</label>
+        <div class="color-picker-row" id="color-picker-row">
+          <div class="color-swatch selected" data-color="#a5b4fc" style="background:#a5b4fc;"></div>
+          <div class="color-swatch" data-color="#86efac" style="background:#86efac;"></div>
+          <div class="color-swatch" data-color="#f472b6" style="background:#f472b6;"></div>
+          <div class="color-swatch" data-color="#fed7aa" style="background:#fed7aa;"></div>
+          <div class="color-swatch" data-color="#7dd3fc" style="background:#7dd3fc;"></div>
+          <div class="color-swatch" data-color="#d8b4fe" style="background:#d8b4fe;"></div>
+          <div class="color-swatch" data-color="#fca5a5" style="background:#fca5a5;"></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" id="btn-cancel-modal">Cancel</button>
+        <button class="btn-save" id="btn-save-ws">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>
