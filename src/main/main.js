@@ -17,8 +17,13 @@ function createWindow() {
     height: 800,
     minWidth: 800,
     minHeight: 500,
-    frame: false,
-    backgroundColor: '#0b0d13',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#16171d',
+      symbolColor: '#9ca3af',
+      height: 42
+    },
+    backgroundColor: '#121317',
     title: 'Aura Browser',
     webPreferences: {
       preload: path.join(__dirname, '../preload/preload.js'),

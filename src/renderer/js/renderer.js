@@ -40,15 +40,18 @@ const shieldMasterToggle = document.getElementById('shield-master-toggle');
 const btnStar = document.getElementById('btn-star');
 
 // Window Controls
-document.getElementById('win-min').onclick = () => window.auraAPI.minimize();
-document.getElementById('win-max').onclick = () => window.auraAPI.maximize();
-document.getElementById('win-close').onclick = () => window.auraAPI.closeWindow();
+const elMin = document.getElementById('win-min');
+if (elMin) elMin.onclick = () => window.auraAPI.minimize();
+const elMax = document.getElementById('win-max');
+if (elMax) elMax.onclick = () => window.auraAPI.maximize();
+const elClose = document.getElementById('win-close');
+if (elClose) elClose.onclick = () => window.auraAPI.closeWindow();
 
 // Title bar double-click to maximize / restore (standard Windows title bar behavior)
 const tabsRowEl = document.querySelector('.tabs-row');
 if (tabsRowEl) {
   tabsRowEl.addEventListener('dblclick', (e) => {
-    if (e.target.closest('.tab-item') || e.target.closest('button') || e.target.closest('.window-controls')) return;
+    if (e.target.closest('.tab-item') || e.target.closest('button')) return;
     window.auraAPI.maximize();
   });
 }
@@ -64,7 +67,7 @@ btnReload.onclick = () => {
   }
 };
 btnHome.onclick = () => window.auraAPI.navigate('aura://newtab');
-btnNewTab.onclick = () => window.auraAPI.createTab('aura://newtab');
+if (btnNewTab) btnNewTab.onclick = () => window.auraAPI.createTab('aura://newtab');
 document.getElementById('btn-devtools').onclick = () => window.auraAPI.toggleDevTools();
 
 // Omnibox submit
