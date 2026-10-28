@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aura Browser</title>
+  <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+  <!-- OPERA GX STYLE WORKSPACES DOCK -->
+  <aside class="workspace-dock">
+    <div class="dock-brand" id="brand-logo" title="Aura Browser (Chromium)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"></circle>
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+      </svg>
+    </div>
+
+    <div class="workspace-list" id="workspace-list">
+      <!-- Injected dynamically by renderer.js -->
+    </div>
+
+    <button class="ws-add-btn" id="btn-add-workspace" title="Add Workspace">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+    </button>
+
+    <div class="dock-bottom">
+      <button class="profile-avatar-btn" id="btn-profile-switcher" title="Active Profile: Personal">
+        <span id="profile-avatar-letter">P</span>
+      </button>
+      <button class="dock-icon-btn" id="btn-settings" title="Settings">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- BROWSER MAIN CONTAINER -->
+  <main class="browser-main">
+    <!-- TOP CHROME BAR -->
+    <header class="chrome-topbar">
+      <!-- ROW 1: TABS & WINDOW CONTROLS -->
+      <div class="tabs-row">
+        <div class="tabs-strip" id="tabs-strip">
+          <!-- Injected dynamically by renderer.js -->
+        </div>
+        <button class="new-tab-btn" id="btn-new-tab" title="New Tab (Ctrl+T)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+
+        <div class="window-controls">
+          <button class="win-btn" id="win-min" title="Minimize">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+          </button>
+          <button class="win-btn" id="win-max" title="Maximize">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+            </svg>
+          </button>
+          <button class="win-btn close" id="win-close" title="Close">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- ROW 2: OMNIBOX & NAVIGATION -->
+      <div class="nav-row">
+        <button class="nav-btn" id="btn-back" title="Back" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <button class="nav-btn" id="btn-forward" title="Forward" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+        <button class="nav-btn" id="btn-reload" title="Reload (Ctrl+R)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+        </button>
+        <button class="nav-btn" id="btn-home" title="Homepage">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+          </svg>
+        </button>
+
+        <!-- OMNIBOX (ADDRESS / SEARCH BAR) -->
+        <div class="omnibox-container">
+          <div class="security-badge" id="security-icon" title="Secure connection">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </div>
+          <input type="text" class="omnibox-input" id="omnibox-input" placeholder="Search the web or enter URL..." autocomplete="off">
+          
+          <!-- BRAVE-STYLE SHIELD INDICATOR -->
+          <div class="shield-pill" id="shield-pill" title="Brave-style Ad & Tracker Shield">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+            <span id="shield-blocked-count">0</span>
+          </div>
+
+          <!-- BOOKMARK STAR -->
+          <button class="bookmark-star-btn" id="btn-star" title="Bookmark page">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+            </svg>
+          </button>
+        </div>
+
+        <!-- RIGHT TOOLBAR -->
+        <div class="toolbar-right">
+          <button class="tool-btn" id="btn-bookmarks-modal" title="Bookmarks">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </button>
+          <button class="tool-btn" id="btn-history-modal" title="History">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+          </button>
+          <button class="tool-btn" id="btn-devtools" title="Inspect DevTools (F12)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 18 22 12 16 6"></polyline>
+              <polyline points="8 6 2 12 8 18"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- WEB CONTENT VIEW IS ATTACHED DIRECTLY BY ELECTRON MAIN PROCESS IN THIS REGION -->
+  </main>
+
+  <!-- SHIELD POPOVER (BRAVE-STYLE) -->
+  <div class="shield-popover" id="shield-popover">
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <span style="font-weight: 600; font-size: 15px; color: #fff;">Aura Shield</span>
+      <label class="toggle-switch">
+        <input type="checkbox" id="shield-master-toggle" checked>
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="shield-stat-box">
+      <div>
+        <div class="shield-stat-number" id="popover-shield-count">0</div>
+        <div style="font-size: 12px; color: var(--text-muted);">Trackers & ads blocked</div>
+      </div>
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fb923c" stroke-width="2">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+      </svg>
+    </div>
+    <div style="font-size: 12px; color: var(--text-dim); line-height: 1.4;">
+      Lightweight network request filtering and cosmetic cleanup. Zero telemetry sent to external servers.
+    </div>
+  </div>
+
+  <!-- CREATE / EDIT WORKSPACE MODAL -->
+  <div class="modal-overlay" id="modal-workspace">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title" id="ws-modal-title">Create Workspace</div>
+        <button class="modal-close" data-close="modal-workspace">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Workspace Name</label>
+        <input type="text" class="form-input" id="input-ws-name" placeholder="e.g. Gaming, Work, Research">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Icon</label>
+        <select class="form-select" id="select-ws-icon">
+          <option value="compass">Compass (General)</option>
+          <option value="code">Code (Development)</option>
+          <option value="briefcase">Briefcase (Work)</option>
+          <option value="tv">TV / Media (Entertainment)</option>
+          <option value="gamepad">Gamepad (Gaming)</option>
+          <option value="book">Book (Study / Reading)</option>
+          <option value="zap">Lightning (Fast / Chill)</option>
+          <option value="folder">Folder</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Accent Color</label>
+        <div class="color-picker-row" id="ws-color-swatches">
+          <div class="color-swatch selected" data-color="#6366f1" style="background: #6366f1;"></div>
+          <div class="color-swatch" data-color="#10b981" style="background: #10b981;"></div>
+          <div class="color-swatch" data-color="#ec4899" style="background: #ec4899;"></div>
+          <div class="color-swatch" data-color="#f59e0b" style="background: #f59e0b;"></div>
+          <div class="color-swatch" data-color="#06b6d4" style="background: #06b6d4;"></div>
+          <div class="color-swatch" data-color="#8b5cf6" style="background: #8b5cf6;"></div>
+          <div class="color-swatch" data-color="#ef4444" style="background: #ef4444;"></div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Profile for this Workspace</label>
+        <select class="form-select" id="select-ws-profile">
+          <!-- Populated from profiles -->
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" data-close="modal-workspace">Cancel</button>
+        <button class="btn-primary" id="btn-save-workspace">Save Workspace</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROFILE MANAGER MODAL -->
+  <div class="modal-overlay" id="modal-profile">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">Chromium Profiles</div>
+        <button class="modal-close" data-close="modal-profile">✕</button>
+      </div>
+      <div style="font-size: 13px; color: var(--text-muted);">
+        Each profile has isolated cookies, logins, and storage partitions.
+      </div>
+      <div id="profiles-list-container" style="display: flex; flex-direction: column; gap: 8px;">
+        <!-- Injected dynamically -->
+      </div>
+      <hr style="border: none; border-top: 1px solid var(--border-color); margin: 8px 0;">
+      <div class="form-group">
+        <label class="form-label">Add New Profile</label>
+        <div style="display: flex; gap: 8px;">
+          <input type="text" class="form-input" id="input-profile-name" placeholder="Profile name (e.g. Work, College)" style="flex: 1;">
+          <button class="btn-primary" id="btn-add-profile">Add</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div class="modal-overlay" id="modal-settings">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">Settings & Performance</div>
+        <button class="modal-close" data-close="modal-settings">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Default Search Engine</label>
+        <select class="form-select" id="setting-search-engine">
+          <option value="https://www.google.com/search?q=">Google</option>
+          <option value="https://duckduckgo.com/?q=">DuckDuckGo</option>
+          <option value="https://search.brave.com/search?q=">Brave Search</option>
+          <option value="https://www.bing.com/search?q=">Bing</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Smart RAM Saver (Tab Hibernation)</label>
+        <select class="form-select" id="setting-hibernation">
+          <option value="15">Suspend background tabs after 15 minutes</option>
+          <option value="30">Suspend background tabs after 30 minutes</option>
+          <option value="60">Suspend background tabs after 1 hour</option>
+          <option value="0">Never suspend (Keep all in RAM)</option>
+        </select>
+        <span style="font-size: 12px; color: var(--text-dim);">Suspends idle tabs in background workspaces to drastically cut RAM & CPU consumption.</span>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Ad & Tracker Shield</label>
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <span style="font-size: 13px; color: #fff;">Enable Brave-style Request Blocking</span>
+          <label class="toggle-switch">
+            <input type="checkbox" id="setting-adblock-toggle" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-primary" data-close="modal-settings">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOOKMARKS MODAL -->
+  <div class="modal-overlay" id="modal-bookmarks">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">Bookmarks</div>
+        <button class="modal-close" data-close="modal-bookmarks">✕</button>
+      </div>
+      <div id="bookmarks-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto;">
+        <!-- Injected dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORY MODAL -->
+  <div class="modal-overlay" id="modal-history">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">Browsing History</div>
+        <button class="btn-secondary" id="btn-clear-history" style="font-size: 12px; padding: 4px 10px;">Clear History</button>
+        <button class="modal-close" data-close="modal-history">✕</button>
+      </div>
+      <div id="history-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto;">
+        <!-- Injected dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <script src="js/renderer.js"></script>
+</body>
+</html>

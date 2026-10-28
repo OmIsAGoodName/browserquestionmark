@@ -1,0 +1,24 @@
+{
+  "name": "aura-browser",
+  "productName": "Aura Browser",
+  "version": "1.0.0",
+  "description": "Ultra-lightweight, bare-bones Chromium browser with Opera GX workspaces, multi-profiles, and built-in ad/tracker protection.",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron ."
+  },
+  "keywords": [
+    "browser",
+    "chromium",
+    "workspaces",
+    "opera-gx",
+    "lightweight",
+    "adblock"
+  ],
+  "author": "OmIsAGoodName",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.1.0"
+  }
+}
