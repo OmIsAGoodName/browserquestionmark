@@ -21,8 +21,17 @@ chrome.runtime.onInstalled.addListener(async () => {
 
 // Configure Side Panel behavior
 if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
-  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((err) => {
+    console.error('Failed to set openPanelOnActionClick:', err);
+  });
 }
+
+// Fallback to open side panel when action is clicked
+chrome.action.onClicked.addListener(async (tab) => {
+  if (chrome.sidePanel && chrome.sidePanel.open && tab.windowId) {
+    await chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+  }
+});
 
 // Helper: Get current state
 async function getState() {
