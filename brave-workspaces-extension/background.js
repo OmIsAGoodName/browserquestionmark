@@ -213,4 +213,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     });
     return true;
   }
+
+  if (msg.action === 'OPEN_SIDE_PANEL') {
+    if (chrome.sidePanel && chrome.sidePanel.open && sender.tab && sender.tab.windowId) {
+      chrome.sidePanel.open({ windowId: sender.tab.windowId }).catch(() => {});
+    }
+    return true;
+  }
 });
