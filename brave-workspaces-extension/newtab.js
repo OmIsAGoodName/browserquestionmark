@@ -189,4 +189,18 @@ if (dockLogo) {
   });
 }
 
+// Automatically remove any foreign/Brave footer or iframe injected into the document
+function removeInjectedFooters() {
+  const foreignElements = document.querySelectorAll('body > *:not(.aura-left-dock):not(.dashboard-main):not(script), iframe');
+  foreignElements.forEach(el => {
+    try {
+      el.remove();
+    } catch {}
+  });
+}
+
+const footerObserver = new MutationObserver(removeInjectedFooters);
+footerObserver.observe(document.documentElement, { childList: true, subtree: true });
+removeInjectedFooters();
+
 syncState();

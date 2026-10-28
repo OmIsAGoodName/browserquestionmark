@@ -30,6 +30,21 @@ body {
   user-select: none;
 }
 
+/* Aggressively hide any Brave-injected footer, iframe, or attribution shelf */
+body > *:not(.aura-left-dock):not(.dashboard-main):not(script),
+iframe,
+#footer,
+.footer,
+[id*="footer"],
+[class*="footer"],
+[class*="customize"] {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 /* ================= OPERA GX LEFT DOCK ================= */
 .aura-left-dock {
   width: 46px;
