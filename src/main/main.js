@@ -92,6 +92,14 @@ ipcMain.handle('tab:close', (e, tabId) => {
   workspaceManager.closeTab(tabId);
 });
 
+ipcMain.handle('tab:reopenClosed', () => {
+  workspaceManager.reopenLastClosedTab();
+});
+
+ipcMain.handle('tab:cycle', (e, reverse) => {
+  workspaceManager.cycleTab(reverse);
+});
+
 ipcMain.handle('tab:reload', () => {
   const tab = workspaceManager.getActiveTab();
   if (tab && tab.view && !tab.view.webContents.isDestroyed()) {

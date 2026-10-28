@@ -17,6 +17,7 @@ class WorkspaceManager {
     this.currentAttachedView = null;
     this.uiNotify = null;
     this.hibernationTimer = null;
+    this.closedTabsStack = [];
   }
 
   init(mainWindow, uiNotifyCallback) {
@@ -117,6 +118,162 @@ class WorkspaceManager {
 
     // WebContents event handlers
     const wc = view.webContents;
+
+    // Use legitimate Chrome User Agent on webContents
+    wc.setUserAgent(profileManager.getChromeUserAgent());
+
+    // Inject anti-bot & anti-captcha standard properties
+    wc.on('dom-ready', () => {
+      wc.executeJavaScript(`
+        (() => {
+          try {
+            Object.defineProperty(navigator, 'webdriver', { get: () => undefined, configurable: true });
+            if (!window.chrome) {
+              window.chrome = { runtime: {}, app: { isInstalled: false } };
+            }
+          } catch (e) {}
+        })();
+      `).catch(() => {});
+    });
+
+    // Intercept keyboard shortcuts inside webContents so Ctrl+T, Ctrl+W, etc. work seamlessly
+    wc.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown') return;
+
+      const isCtrl = input.control || input.meta;
+      const isShift = input.shift;
+      const isAlt = input.alt;
+      const key = (input.key || '').toLowerCase();
+
+      // Ctrl + T: New Tab
+      if (isCtrl && !isShift && !isAlt && key === 't') {
+        event.preventDefault();
+        this.createTab(this.activeWorkspaceId, 'aura://newtab', true);
+        return;
+      }
+
+      // Ctrl + Shift + T: Reopen last closed tab
+      if (isCtrl && isShift && !isAlt && key === 't') {
+        event.preventDefault();
+        this.reopenLastClosedTab();
+        return;
+      }
+
+      // Ctrl + W: Close Active Tab
+      if (isCtrl && !isShift && !isAlt && key === 'w') {
+        event.preventDefault();
+        this.closeTab(tab.id);
+        return;
+      }
+
+      // Ctrl + R or F5: Reload
+      if ((isCtrl && !isShift && key === 'r') || input.key === 'F5') {
+        event.preventDefault();
+        if (isShift) wc.reloadIgnoringCache();
+        else wc.reload();
+        return;
+      }
+
+      // Ctrl + L or Alt + D: Focus omnibox in UI
+      if ((isCtrl && key === 'l') || (isAlt && key === 'd')) {
+        event.preventDefault();
+        if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+          this.mainWindow.webContents.send('browser:focus-omnibox');
+        }
+        return;
+      }
+
+      // Alt + 1 .. 8: Switch Workspace
+      if (isAlt && !isCtrl && input.key >= '1' && input.key <= '8') {
+        event.preventDefault();
+        const idx = parseInt(input.key, 10) - 1;
+        if (this.workspaces[idx]) {
+          this.switchWorkspace(this.workspaces[idx].id);
+        }
+        return;
+      }
+
+      // Ctrl + Tab / Ctrl + Shift + Tab / Ctrl + PageDown / Ctrl + PageUp: Cycle tabs
+      if (isCtrl && (key === 'tab' || input.key === 'PageDown' || input.key === 'PageUp')) {
+        event.preventDefault();
+        const reverse = isShift || input.key === 'PageUp';
+        this.cycleTab(reverse);
+        return;
+      }
+
+      // Ctrl + 1 .. 8: Switch to tab 1 .. 8 in current workspace
+      if (isCtrl && !isAlt && input.key >= '1' && input.key <= '8') {
+        event.preventDefault();
+        const tabList = this.workspaceTabs.get(this.activeWorkspaceId) || [];
+        const idx = parseInt(input.key, 10) - 1;
+        if (tabList[idx]) this.switchTab(tabList[idx]);
+        return;
+      }
+
+      // Ctrl + 9: Switch to last tab
+      if (isCtrl && !isAlt && input.key === '9') {
+        event.preventDefault();
+        const tabList = this.workspaceTabs.get(this.activeWorkspaceId) || [];
+        if (tabList.length > 0) this.switchTab(tabList[tabList.length - 1]);
+        return;
+      }
+
+      // Alt + ArrowLeft: Go Back
+      if (isAlt && input.key === 'ArrowLeft') {
+        event.preventDefault();
+        if (wc.navigationHistory && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+        return;
+      }
+
+      // Alt + ArrowRight: Go Forward
+      if (isAlt && input.key === 'ArrowRight') {
+        event.preventDefault();
+        if (wc.navigationHistory && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
+        return;
+      }
+
+      // Ctrl + H: History
+      if (isCtrl && !isShift && key === 'h') {
+        event.preventDefault();
+        if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+          this.mainWindow.webContents.send('browser:open-modal', 'modal-history');
+        }
+        return;
+      }
+
+      // Ctrl + D: Bookmark
+      if (isCtrl && !isShift && key === 'd') {
+        event.preventDefault();
+        if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+          this.mainWindow.webContents.send('browser:trigger-bookmark');
+        }
+        return;
+      }
+
+      // F12 or Ctrl + Shift + I: DevTools
+      if (input.key === 'F12' || (isCtrl && isShift && key === 'i')) {
+        event.preventDefault();
+        wc.toggleDevTools();
+        return;
+      }
+
+      // Zoom controls
+      if (isCtrl && (input.key === '=' || input.key === '+')) {
+        event.preventDefault();
+        wc.getZoomLevel((lvl) => wc.setZoomLevel(Math.min(lvl + 0.5, 3)));
+        return;
+      }
+      if (isCtrl && input.key === '-') {
+        event.preventDefault();
+        wc.getZoomLevel((lvl) => wc.setZoomLevel(Math.max(lvl - 0.5, -3)));
+        return;
+      }
+      if (isCtrl && input.key === '0') {
+        event.preventDefault();
+        wc.setZoomLevel(0);
+        return;
+      }
+    });
 
     // Attach cosmetic adblock filters
     adblocker.attachCosmeticFilters(wc);
@@ -260,6 +417,12 @@ class WorkspaceManager {
       this.currentAttachedView = null;
     }
 
+    // Save to closed tabs stack for Ctrl+Shift+T
+    if (tab.url && !tab.url.startsWith('file:') && !tab.url.startsWith('aura:')) {
+      this.closedTabsStack.push({ workspaceId: tab.workspaceId, url: tab.url, title: tab.title });
+      if (this.closedTabsStack.length > 25) this.closedTabsStack.shift();
+    }
+
     // Destroy webContents
     if (tab.view && !tab.view.webContents.isDestroyed()) {
       try {
@@ -284,6 +447,27 @@ class WorkspaceManager {
     } else {
       this.notifyState();
     }
+  }
+
+  reopenLastClosedTab() {
+    const last = this.closedTabsStack.pop();
+    if (last) {
+      this.createTab(last.workspaceId || this.activeWorkspaceId, last.url, true);
+    }
+  }
+
+  cycleTab(reverse = false) {
+    const tabList = this.workspaceTabs.get(this.activeWorkspaceId) || [];
+    if (tabList.length <= 1) return;
+    const currentTabId = this.activeTabs.get(this.activeWorkspaceId);
+    let idx = tabList.indexOf(currentTabId);
+    if (idx === -1) idx = 0;
+    if (reverse) {
+      idx = (idx - 1 + tabList.length) % tabList.length;
+    } else {
+      idx = (idx + 1) % tabList.length;
+    }
+    this.switchTab(tabList[idx]);
   }
 
   switchWorkspace(workspaceId) {

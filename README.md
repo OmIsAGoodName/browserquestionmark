@@ -96,8 +96,19 @@ npm start
 ---
 
 ## ⌨️ Shortcuts Reference
-* `Alt + 1 .. 8`: Jump directly to Workspace 1 to 8
-* `Ctrl + T`: Open New Tab in current workspace
+* `Ctrl + T`: Open New Tab in current workspace (works even when browsing any webpage)
+* `Ctrl + Shift + T`: Reopen last closed tab
 * `Ctrl + W`: Close active tab
-* `Ctrl + R` / `F5`: Reload tab
-* `F12`: Toggle Chromium Developer Tools
+* `Middle Click on Tab`: Close tab
+* `Double Click on Tab Bar`: Open New Tab
+* `Ctrl + Tab` / `Ctrl + Shift + Tab`: Cycle between tabs in current workspace
+* `Ctrl + 1 .. 8`: Jump directly to Tab 1 to 8 in current workspace
+* `Ctrl + 9`: Jump to the last tab in current workspace
+* `Alt + 1 .. 8`: Jump directly to Workspace 1 to 8
+* `Ctrl + L` / `Alt + D`: Focus Omnibox address bar
+* `Alt + Left` / `Alt + Right`: Back / Forward navigation
+* `Ctrl + R` / `F5`: Reload page (Ctrl+Shift+R for hard reload)
+* `Ctrl + D`: Bookmark current page
+* `Ctrl + H`: Open History modal
+* `Ctrl + +` / `Ctrl + -` / `Ctrl + 0`: Zoom In / Zoom Out / Reset Zoom
+* `F12` / `Ctrl + Shift + I`: Toggle Chromium Developer Tools

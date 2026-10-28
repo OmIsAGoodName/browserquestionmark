@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('auraAPI', {
   createTab: (url) => ipcRenderer.invoke('tab:create', url),
   switchTab: (tabId) => ipcRenderer.invoke('tab:switch', tabId),
   closeTab: (tabId) => ipcRenderer.invoke('tab:close', tabId),
+  reopenClosedTab: () => ipcRenderer.invoke('tab:reopenClosed'),
+  cycleTab: (reverse) => ipcRenderer.invoke('tab:cycle', reverse),
   reloadTab: () => ipcRenderer.invoke('tab:reload'),
   stopTab: () => ipcRenderer.invoke('tab:stop'),
   goBack: () => ipcRenderer.invoke('tab:goBack'),
@@ -58,5 +60,20 @@ contextBridge.exposeInMainWorld('auraAPI', {
     const handler = (event, data) => callback(data);
     ipcRenderer.on('shields:blocked-count', handler);
     return () => ipcRenderer.removeListener('shields:blocked-count', handler);
+  },
+  onFocusOmnibox: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('browser:focus-omnibox', handler);
+    return () => ipcRenderer.removeListener('browser:focus-omnibox', handler);
+  },
+  onOpenModal: (callback) => {
+    const handler = (event, modalId) => callback(modalId);
+    ipcRenderer.on('browser:open-modal', handler);
+    return () => ipcRenderer.removeListener('browser:open-modal', handler);
+  },
+  onTriggerBookmark: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('browser:trigger-bookmark', handler);
+    return () => ipcRenderer.removeListener('browser:trigger-bookmark', handler);
   }
 });

@@ -168,8 +168,30 @@ function renderTabs(tabs, activeTabId, activeWs) {
       };
     }
 
+    // Middle mouse click to close tab
+    tabEl.onauxclick = (e) => {
+      if (e.button === 1) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.auraAPI.closeTab(tab.id);
+      }
+    };
+
+    tabEl.onmousedown = (e) => {
+      if (e.button === 1) {
+        e.preventDefault();
+      }
+    };
+
     tabsStripEl.appendChild(tabEl);
   });
+
+  // Double click empty space to open new tab
+  tabsStripEl.ondblclick = (e) => {
+    if (e.target === tabsStripEl) {
+      window.auraAPI.createTab('aura://newtab');
+    }
+  };
 
   // Prominent (+) button to add new tab right beside tabs
   const addTabBtn = document.createElement('button');
@@ -466,3 +488,127 @@ document.getElementById('btn-clear-history').onclick = async () => {
     document.getElementById('history-list').innerHTML = '<div style="color:var(--text-dim); font-size:13px; text-align:center; padding:20px;">History cleared.</div>';
   }
 };
+
+// Global Keyboard Shortcuts (Renderer Window)
+window.addEventListener('keydown', (e) => {
+  const isCtrl = e.ctrlKey || e.metaKey;
+  const isShift = e.shiftKey;
+  const isAlt = e.altKey;
+  const key = (e.key || '').toLowerCase();
+
+  // Ctrl + T: New Tab
+  if (isCtrl && !isShift && !isAlt && key === 't') {
+    e.preventDefault();
+    window.auraAPI.createTab('aura://newtab');
+    return;
+  }
+
+  // Ctrl + Shift + T: Reopen last closed tab
+  if (isCtrl && isShift && !isAlt && key === 't') {
+    e.preventDefault();
+    window.auraAPI.reopenClosedTab();
+    return;
+  }
+
+  // Ctrl + W: Close Active Tab
+  if (isCtrl && !isShift && !isAlt && key === 'w') {
+    e.preventDefault();
+    if (currentState.activeTabId) {
+      window.auraAPI.closeTab(currentState.activeTabId);
+    }
+    return;
+  }
+
+  // Ctrl + R or F5: Reload
+  if ((isCtrl && !isShift && key === 'r') || e.key === 'F5') {
+    e.preventDefault();
+    window.auraAPI.reloadTab();
+    return;
+  }
+
+  // Ctrl + L or Alt + D: Focus omnibox
+  if ((isCtrl && key === 'l') || (isAlt && key === 'd')) {
+    e.preventDefault();
+    omniboxInput.focus();
+    omniboxInput.select();
+    return;
+  }
+
+  // Alt + 1 .. 8: Switch Workspace
+  if (isAlt && !isCtrl && e.key >= '1' && e.key <= '8') {
+    e.preventDefault();
+    const idx = parseInt(e.key, 10) - 1;
+    if (currentState.workspaces[idx]) {
+      window.auraAPI.switchWorkspace(currentState.workspaces[idx].id);
+    }
+    return;
+  }
+
+  // Ctrl + Tab / Ctrl + Shift + Tab: Cycle tabs
+  if (isCtrl && (key === 'tab' || e.key === 'PageDown' || e.key === 'PageUp')) {
+    e.preventDefault();
+    window.auraAPI.cycleTab(isShift || e.key === 'PageUp');
+    return;
+  }
+
+  // Ctrl + 1 .. 8: Switch to tab 1 .. 8
+  if (isCtrl && !isAlt && e.key >= '1' && e.key <= '8') {
+    e.preventDefault();
+    const idx = parseInt(e.key, 10) - 1;
+    if (currentState.tabs[idx]) {
+      window.auraAPI.switchTab(currentState.tabs[idx].id);
+    }
+    return;
+  }
+
+  // Ctrl + 9: Switch to last tab
+  if (isCtrl && !isAlt && e.key === '9') {
+    e.preventDefault();
+    if (currentState.tabs.length > 0) {
+      window.auraAPI.switchTab(currentState.tabs[currentState.tabs.length - 1].id);
+    }
+    return;
+  }
+
+  // Ctrl + H: History
+  if (isCtrl && !isShift && key === 'h') {
+    e.preventDefault();
+    openModal('modal-history');
+    return;
+  }
+
+  // Ctrl + D: Bookmark
+  if (isCtrl && !isShift && key === 'd') {
+    e.preventDefault();
+    btnStar.click();
+    return;
+  }
+
+  // Escape: Close all modals & popovers
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
+    shieldPopover.classList.remove('open');
+    omniboxInput.blur();
+    return;
+  }
+});
+
+// Main process triggered shortcut events
+if (window.auraAPI.onFocusOmnibox) {
+  window.auraAPI.onFocusOmnibox(() => {
+    omniboxInput.focus();
+    omniboxInput.select();
+  });
+}
+
+if (window.auraAPI.onOpenModal) {
+  window.auraAPI.onOpenModal((modalId) => {
+    openModal(modalId);
+  });
+}
+
+if (window.auraAPI.onTriggerBookmark) {
+  window.auraAPI.onTriggerBookmark(() => {
+    btnStar.click();
+  });
+}
