@@ -311,10 +311,16 @@ btnStar.onclick = async () => {
 // MODAL CONTROLS (OPEN/CLOSE)
 function openModal(id) {
   document.getElementById(id).classList.add('open');
+  if (window.auraAPI.setModalState) {
+    window.auraAPI.setModalState(true);
+  }
 }
 
 function closeModal(id) {
   document.getElementById(id).classList.remove('open');
+  if (window.auraAPI.setModalState) {
+    window.auraAPI.setModalState(false);
+  }
 }
 
 document.querySelectorAll('[data-close]').forEach(btn => {
@@ -397,29 +403,9 @@ document.getElementById('btn-add-profile').onclick = async () => {
   }
 };
 
-// SETTINGS MODAL
-document.getElementById('btn-settings').onclick = async () => {
-  const settings = await window.auraAPI.getSettings();
-  document.getElementById('setting-search-engine').value = settings.searchEngine || 'https://www.google.com/search?q=';
-  document.getElementById('setting-hibernation').value = settings.hibernationMinutes !== undefined ? settings.hibernationMinutes : 15;
-  document.getElementById('setting-adblock-toggle').checked = settings.adblockEnabled !== false;
-  openModal('modal-settings');
-};
-
-document.getElementById('setting-search-engine').onchange = (e) => {
-  window.auraAPI.updateSettings({ searchEngine: e.target.value });
-};
-
-document.getElementById('setting-hibernation').onchange = (e) => {
-  const minutes = parseInt(e.target.value, 10);
-  window.auraAPI.updateSettings({
-    hibernationMinutes: minutes,
-    hibernationEnabled: minutes > 0
-  });
-};
-
-document.getElementById('setting-adblock-toggle').onchange = (e) => {
-  window.auraAPI.updateSettings({ adblockEnabled: e.target.checked });
+// SETTINGS
+document.getElementById('btn-settings').onclick = () => {
+  window.auraAPI.createTab('aura://settings');
 };
 
 // BOOKMARKS MODAL
@@ -600,6 +586,9 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
     shieldPopover.classList.remove('open');
+    if (window.auraAPI.setModalState) {
+      window.auraAPI.setModalState(false);
+    }
     omniboxInput.blur();
     return;
   }

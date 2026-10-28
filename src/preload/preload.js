@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('auraAPI', {
   maximize: () => ipcRenderer.send('window:maximize'),
   closeWindow: () => ipcRenderer.send('window:close'),
   toggleDevTools: () => ipcRenderer.send('window:devtools'),
+  setModalState: (isOpen) => ipcRenderer.invoke('window:setModalState', isOpen),
 
   // Listeners
   onStateUpdate: (callback) => {

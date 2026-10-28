@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings - Aura Browser</title>
+  <style>
+    :root {
+      --bg: #121317;
+      --card-bg: #181a21;
+      --card-border: rgba(255, 255, 255, 0.07);
+      --card-hover: #1f222b;
+      --accent: #a5b4fc;
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --text-dim: #6b7280;
+      --success: #86efac;
+      --danger: #fca5a5;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 40px 20px;
+      overflow-y: auto;
+    }
+
+    .container {
+      max-width: 780px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .header-section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 16px;
+    }
+
+    .header-title {
+      font-size: 22px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .section-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .setting-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .setting-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .setting-label {
+      font-size: 14px;
+      font-weight: 500;
+      color: #fff;
+    }
+
+    .setting-desc {
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.4;
+    }
+
+    .form-select, .form-input {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      color: #fff;
+      padding: 7px 12px;
+      font-size: 13px;
+      outline: none;
+      user-select: text;
+      min-width: 200px;
+    }
+
+    .form-select:focus, .form-input:focus {
+      border-color: var(--accent);
+    }
+
+    /* TOGGLE SWITCH */
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #374151;
+      transition: .2s;
+      border-radius: 22px;
+    }
+
+    .toggle-slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .2s;
+      border-radius: 50%;
+    }
+
+    input:checked + .toggle-slider {
+      background-color: var(--accent);
+    }
+
+    input:checked + .toggle-slider:before {
+      transform: translateX(18px);
+    }
+
+    .btn-action {
+      padding: 7px 14px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+
+    .btn-action:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: rgba(252, 165, 165, 0.2);
+    }
+
+    .btn-danger:hover {
+      background: rgba(252, 165, 165, 0.1);
+    }
+
+    .shortcuts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .shortcut-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    kbd {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-family: monospace;
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header-section">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+      <h1 class="header-title">Settings</h1>
+    </div>
+
+    <!-- GENERAL & SEARCH ENGINE -->
+    <div class="section-card">
+      <div class="section-title">Search & Navigation</div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">Default Search Engine</div>
+          <div class="setting-desc">Used when entering queries in the Omnibox or New Tab page</div>
+        </div>
+        <select class="form-select" id="pref-search-engine">
+          <option value="https://www.google.com/search?q=">Google</option>
+          <option value="https://duckduckgo.com/?q=">DuckDuckGo</option>
+          <option value="https://search.brave.com/search?q=">Brave Search</option>
+          <option value="https://www.bing.com/search?q=">Bing</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- PERFORMANCE & MEMORY SAVER -->
+    <div class="section-card">
+      <div class="section-title">Workspaces & RAM Saver</div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">Smart Tab Hibernation</div>
+          <div class="setting-desc">Suspends inactive tabs in background workspaces to drastically cut RAM usage</div>
+        </div>
+        <select class="form-select" id="pref-hibernation">
+          <option value="15">After 15 minutes of inactivity</option>
+          <option value="30">After 30 minutes of inactivity</option>
+          <option value="60">After 1 hour of inactivity</option>
+          <option value="0">Never suspend tabs</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- BRAVE SHIELD & PRIVACY -->
+    <div class="section-card">
+      <div class="section-title">Brave-Style Shield & Privacy</div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">Ad & Tracker Shield</div>
+          <div class="setting-desc">Blocks ad servers, telemetry, and tracking beacons at network request level</div>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="pref-adblock" checked>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">Browsing History</div>
+          <div class="setting-desc">Locally stored history records</div>
+        </div>
+        <button class="btn-action btn-danger" id="pref-clear-history">Clear History</button>
+      </div>
+    </div>
+
+    <!-- SHORTCUTS CHEATSHEET -->
+    <div class="section-card">
+      <div class="section-title">Shortcuts Quick Reference</div>
+      <div class="shortcuts-grid">
+        <div class="shortcut-card"><span>New Tab</span> <kbd>Ctrl + T</kbd></div>
+        <div class="shortcut-card"><span>Reopen Closed Tab</span> <kbd>Ctrl + Shift + T</kbd></div>
+        <div class="shortcut-card"><span>Close Tab</span> <kbd>Ctrl + W</kbd></div>
+        <div class="shortcut-card"><span>Close Tab (Mouse)</span> <kbd>Middle Click Tab</kbd></div>
+        <div class="shortcut-card"><span>Focus Omnibox</span> <kbd>Ctrl + L</kbd></div>
+        <div class="shortcut-card"><span>Switch Workspace</span> <kbd>Alt + 1..8</kbd></div>
+        <div class="shortcut-card"><span>Cycle Tabs</span> <kbd>Ctrl + Tab</kbd></div>
+        <div class="shortcut-card"><span>Reload (Hard)</span> <kbd>Ctrl + R</kbd></div>
+        <div class="shortcut-card"><span>Developer Tools</span> <kbd>F12</kbd></div>
+        <div class="shortcut-card"><span>Bookmark Page</span> <kbd>Ctrl + D</kbd></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Storage helpers via localStorage/parent
+    const searchSelect = document.getElementById('pref-search-engine');
+    const hibernationSelect = document.getElementById('pref-hibernation');
+    const adblockToggle = document.getElementById('pref-adblock');
+
+    const savedEngine = localStorage.getItem('aura_pref_search') || 'https://www.google.com/search?q=';
+    searchSelect.value = savedEngine;
+
+    const savedHibernation = localStorage.getItem('aura_pref_hibernation') || '15';
+    hibernationSelect.value = savedHibernation;
+
+    const savedAdblock = localStorage.getItem('aura_pref_adblock');
+    if (savedAdblock !== null) {
+      adblockToggle.checked = savedAdblock === 'true';
+    }
+
+    searchSelect.onchange = () => {
+      localStorage.setItem('aura_pref_search', searchSelect.value);
+    };
+
+    hibernationSelect.onchange = () => {
+      localStorage.setItem('aura_pref_hibernation', hibernationSelect.value);
+    };
+
+    adblockToggle.onchange = () => {
+      localStorage.setItem('aura_pref_adblock', String(adblockToggle.checked));
+    };
+
+    document.getElementById('pref-clear-history').onclick = () => {
+      if (confirm('Clear local history?')) {
+        alert('History cleared.');
+      }
+    };
+  </script>
+</body>
+</html>

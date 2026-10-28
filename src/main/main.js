@@ -286,6 +286,10 @@ ipcMain.on('window:devtools', () => {
   }
 });
 
+ipcMain.handle('window:setModalState', (e, isOpen) => {
+  workspaceManager.setModalState(isOpen);
+});
+
 // Global Shortcuts
 app.whenReady().then(() => {
   createWindow();

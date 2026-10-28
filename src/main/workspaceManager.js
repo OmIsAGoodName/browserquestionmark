@@ -60,6 +60,20 @@ class WorkspaceManager {
     }
   }
 
+  setModalState(isOpen) {
+    if (!this.mainWindow || !this.currentAttachedView) return;
+    if (isOpen) {
+      try {
+        this.mainWindow.contentView.removeChildView(this.currentAttachedView);
+      } catch {}
+    } else {
+      try {
+        this.mainWindow.contentView.addChildView(this.currentAttachedView);
+        this.updateLayout();
+      } catch {}
+    }
+  }
+
   getNewTabUrl() {
     const newtabPath = path.join(__dirname, '../renderer/newtab.html');
     return `file://${newtabPath.replace(/\\/g, '/')}`;
@@ -289,7 +303,14 @@ class WorkspaceManager {
       tab.canGoForward = wc.navigationHistory ? wc.navigationHistory.canGoForward() : (wc.canGoForward ? wc.canGoForward() : false);
       const currentUrl = wc.getURL();
       tab.url = currentUrl;
-      tab.displayUrl = currentUrl.startsWith('file:') && currentUrl.includes('newtab.html') ? '' : currentUrl;
+      if (currentUrl.startsWith('file:') && currentUrl.includes('settings.html')) {
+        tab.displayUrl = 'aura://settings';
+        tab.title = 'Settings';
+      } else if (currentUrl.startsWith('file:') && currentUrl.includes('newtab.html')) {
+        tab.displayUrl = '';
+      } else {
+        tab.displayUrl = currentUrl;
+      }
       this.notifyState();
     });
 
@@ -310,7 +331,14 @@ class WorkspaceManager {
 
     wc.on('did-navigate', (e, navUrl) => {
       tab.url = navUrl;
-      tab.displayUrl = navUrl.startsWith('file:') && navUrl.includes('newtab.html') ? '' : navUrl;
+      if (navUrl.startsWith('file:') && navUrl.includes('settings.html')) {
+        tab.displayUrl = 'aura://settings';
+        tab.title = 'Settings';
+      } else if (navUrl.startsWith('file:') && navUrl.includes('newtab.html')) {
+        tab.displayUrl = '';
+      } else {
+        tab.displayUrl = navUrl;
+      }
       tab.lastAccessed = Date.now();
       adblocker.resetStats(wc.id);
       this.notifyState();
@@ -354,6 +382,9 @@ class WorkspaceManager {
     let destUrl = target.trim();
     if (!destUrl || destUrl === 'aura://newtab' || destUrl === 'about:blank') {
       destUrl = this.getNewTabUrl();
+    } else if (destUrl === 'aura://settings') {
+      const settingsPath = path.join(__dirname, '../renderer/settings.html');
+      destUrl = `file://${settingsPath.replace(/\\/g, '/')}`;
     } else if (destUrl.startsWith('http://') || destUrl.startsWith('https://') || destUrl.startsWith('file://')) {
       // standard URL
     } else if (destUrl.includes('.') && !destUrl.includes(' ') && !destUrl.includes(':')) {
