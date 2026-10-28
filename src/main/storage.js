@@ -22,15 +22,15 @@ class Storage {
         restoreLastSession: true
       },
       profiles: [
-        { id: 'default', name: 'Personal', color: '#6366f1', icon: 'user' },
-        { id: 'work', name: 'Work', color: '#10b981', icon: 'briefcase' }
+        { id: 'default', name: 'Personal', color: '#a5b4fc', icon: 'user' },
+        { id: 'work', name: 'Work', color: '#86efac', icon: 'briefcase' }
       ],
       activeProfileId: 'default',
       workspaces: [
-        { id: 'ws_general', name: 'General', icon: 'compass', color: '#6366f1', profileId: 'default' },
-        { id: 'ws_work', name: 'Work & Code', icon: 'code', color: '#10b981', profileId: 'work' },
-        { id: 'ws_media', name: 'Media & Social', icon: 'tv', color: '#ec4899', profileId: 'default' },
-        { id: 'ws_research', name: 'Research', icon: 'book', color: '#f59e0b', profileId: 'default' }
+        { id: 'ws_general', name: 'General', icon: 'compass', color: '#a5b4fc', profileId: 'default' },
+        { id: 'ws_work', name: 'Work & Code', icon: 'code', color: '#86efac', profileId: 'work' },
+        { id: 'ws_media', name: 'Media & Social', icon: 'tv', color: '#f472b6', profileId: 'default' },
+        { id: 'ws_research', name: 'Research', icon: 'book', color: '#fed7aa', profileId: 'default' }
       ],
       activeWorkspaceId: 'ws_general',
       bookmarks: [
@@ -48,7 +48,27 @@ class Storage {
       if (fs.existsSync(this.filePath)) {
         const raw = fs.readFileSync(this.filePath, 'utf-8');
         const parsed = JSON.parse(raw);
-        return { ...this.getDefaultData(), ...parsed };
+        const data = { ...this.getDefaultData(), ...parsed };
+        const pastelMap = {
+          '#6366f1': '#a5b4fc',
+          '#10b981': '#86efac',
+          '#ec4899': '#f472b6',
+          '#f59e0b': '#fed7aa',
+          '#06b6d4': '#7dd3fc',
+          '#8b5cf6': '#d8b4fe',
+          '#ef4444': '#fca5a5'
+        };
+        if (Array.isArray(data.workspaces)) {
+          data.workspaces.forEach(w => {
+            if (pastelMap[w.color]) w.color = pastelMap[w.color];
+          });
+        }
+        if (Array.isArray(data.profiles)) {
+          data.profiles.forEach(p => {
+            if (pastelMap[p.color]) p.color = pastelMap[p.color];
+          });
+        }
+        return data;
       }
     } catch (err) {
       console.error('[Storage] Error reading storage file, falling back to defaults:', err);

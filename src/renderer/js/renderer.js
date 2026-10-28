@@ -92,8 +92,7 @@ function renderWorkspaces(workspaces, activeId) {
     const btn = document.createElement('button');
     btn.className = `ws-btn ${ws.id === activeId ? 'active' : ''}`;
     btn.title = `${ws.name} (Alt+${idx + 1})`;
-    btn.style.setProperty('--ws-color', ws.color || '#6366f1');
-    btn.style.setProperty('--ws-glow', (ws.color || '#6366f1') + '55');
+    btn.style.setProperty('--ws-color', ws.color || '#a5b4fc');
 
     const iconHtml = icons[ws.icon] || icons.compass;
     btn.innerHTML = `${iconHtml}`;
@@ -119,7 +118,7 @@ function renderWorkspaces(workspaces, activeId) {
 // Render Tabs Strip
 function renderTabs(tabs, activeTabId, activeWs) {
   tabsStripEl.innerHTML = '';
-  const wsColor = (activeWs && activeWs.color) || '#6366f1';
+  const wsColor = (activeWs && activeWs.color) || '#a5b4fc';
 
   tabs.forEach(tab => {
     const tabEl = document.createElement('div');
@@ -171,6 +170,20 @@ function renderTabs(tabs, activeTabId, activeWs) {
 
     tabsStripEl.appendChild(tabEl);
   });
+
+  // Prominent (+) button to add new tab right beside tabs
+  const addTabBtn = document.createElement('button');
+  addTabBtn.className = 'new-tab-btn-inline';
+  addTabBtn.id = 'inline-btn-new-tab';
+  addTabBtn.title = 'New Tab (Ctrl+T)';
+  addTabBtn.innerHTML = `
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19"></line>
+      <line x1="5" y1="12" x2="19" y2="12"></line>
+    </svg>
+  `;
+  addTabBtn.onclick = () => window.auraAPI.createTab('aura://newtab');
+  tabsStripEl.appendChild(addTabBtn);
 }
 
 // Update Chrome Navigation Bar
@@ -275,7 +288,7 @@ document.querySelectorAll('[data-close]').forEach(btn => {
 });
 
 // WORKSPACE CREATION MODAL
-let selectedWsColor = '#6366f1';
+let selectedWsColor = '#a5b4fc';
 document.querySelectorAll('#ws-color-swatches .color-swatch').forEach(swatch => {
   swatch.onclick = () => {
     document.querySelectorAll('#ws-color-swatches .color-swatch').forEach(s => s.classList.remove('selected'));
