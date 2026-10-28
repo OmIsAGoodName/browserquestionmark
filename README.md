@@ -100,7 +100,7 @@ npm start
 * `Ctrl + Shift + T`: Reopen last closed tab
 * `Ctrl + W`: Close active tab
 * `Middle Click on Tab`: Close tab
-* `Double Click on Tab Bar`: Open New Tab
+* `Double Click on Title Bar / Empty Tab Bar`: Maximize / Restore window (standard Windows behavior)
 * `Ctrl + Tab` / `Ctrl + Shift + Tab`: Cycle between tabs in current workspace
 * `Ctrl + 1 .. 8`: Jump directly to Tab 1 to 8 in current workspace
 * `Ctrl + 9`: Jump to the last tab in current workspace

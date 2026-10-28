@@ -44,6 +44,15 @@ document.getElementById('win-min').onclick = () => window.auraAPI.minimize();
 document.getElementById('win-max').onclick = () => window.auraAPI.maximize();
 document.getElementById('win-close').onclick = () => window.auraAPI.closeWindow();
 
+// Title bar double-click to maximize / restore (standard Windows title bar behavior)
+const tabsRowEl = document.querySelector('.tabs-row');
+if (tabsRowEl) {
+  tabsRowEl.addEventListener('dblclick', (e) => {
+    if (e.target.closest('.tab-item') || e.target.closest('button') || e.target.closest('.window-controls')) return;
+    window.auraAPI.maximize();
+  });
+}
+
 // Navigation Controls
 btnBack.onclick = () => window.auraAPI.goBack();
 btnForward.onclick = () => window.auraAPI.goForward();
@@ -186,10 +195,10 @@ function renderTabs(tabs, activeTabId, activeWs) {
     tabsStripEl.appendChild(tabEl);
   });
 
-  // Double click empty space to open new tab
+  // Double click empty space in tab strip to maximize/restore window (standard Windows title bar behavior)
   tabsStripEl.ondblclick = (e) => {
     if (e.target === tabsStripEl) {
-      window.auraAPI.createTab('aura://newtab');
+      window.auraAPI.maximize();
     }
   };
 
