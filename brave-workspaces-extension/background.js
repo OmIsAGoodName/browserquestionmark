@@ -7,16 +7,59 @@ const DEFAULT_WORKSPACES = [
   { id: 'ws_research', name: 'Research', icon: 'book', color: '#fed7aa', tabs: [] }
 ];
 
-// Initialize default storage on install
+const DEFAULT_WEB_PANELS = [
+  { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com', icon: 'chatgpt' },
+  { id: 'gemini', name: 'Gemini', url: 'https://gemini.google.com', icon: 'gemini' },
+  { id: 'claude', name: 'Claude', url: 'https://claude.ai', icon: 'claude' }
+];
+
+// Initialize default storage on install or update
 chrome.runtime.onInstalled.addListener(async () => {
-  const data = await chrome.storage.local.get(['workspaces', 'activeWorkspaceId', 'hibernationEnabled']);
+  const data = await chrome.storage.local.get([
+    'workspaces',
+    'activeWorkspaceId',
+    'hibernationEnabled',
+    'autoHibernateMinutes',
+    'dockEnabled',
+    'dockCollapsed',
+    'webPanels',
+    'activeWebPanelId',
+    'activeView'
+  ]);
+
+  const updates = {};
   if (!data.workspaces || data.workspaces.length === 0) {
-    await chrome.storage.local.set({
-      workspaces: DEFAULT_WORKSPACES,
-      activeWorkspaceId: 'ws_general',
-      hibernationEnabled: true
-    });
+    updates.workspaces = DEFAULT_WORKSPACES;
+    updates.activeWorkspaceId = 'ws_general';
   }
+  if (data.hibernationEnabled === undefined) {
+    updates.hibernationEnabled = true;
+  }
+  if (data.autoHibernateMinutes === undefined) {
+    updates.autoHibernateMinutes = 30; // 30 minutes default
+  }
+  if (data.dockEnabled === undefined) {
+    updates.dockEnabled = true;
+  }
+  if (data.dockCollapsed === undefined) {
+    updates.dockCollapsed = false;
+  }
+  if (!data.webPanels || data.webPanels.length === 0) {
+    updates.webPanels = DEFAULT_WEB_PANELS;
+  }
+  if (!data.activeWebPanelId) {
+    updates.activeWebPanelId = 'chatgpt';
+  }
+  if (!data.activeView) {
+    updates.activeView = 'workspaces';
+  }
+
+  if (Object.keys(updates).length > 0) {
+    await chrome.storage.local.set(updates);
+  }
+
+  // Set up periodic auto-hibernation alarm
+  chrome.alarms.create('auto_hibernate_check', { periodInMinutes: 5 });
 });
 
 // Configure Side Panel behavior
@@ -35,11 +78,27 @@ chrome.action.onClicked.addListener(async (tab) => {
 
 // Helper: Get current state
 async function getState() {
-  const data = await chrome.storage.local.get(['workspaces', 'activeWorkspaceId', 'hibernationEnabled']);
+  const data = await chrome.storage.local.get([
+    'workspaces',
+    'activeWorkspaceId',
+    'hibernationEnabled',
+    'autoHibernateMinutes',
+    'dockEnabled',
+    'dockCollapsed',
+    'webPanels',
+    'activeWebPanelId',
+    'activeView'
+  ]);
   return {
     workspaces: data.workspaces || DEFAULT_WORKSPACES,
     activeWorkspaceId: data.activeWorkspaceId || 'ws_general',
-    hibernationEnabled: data.hibernationEnabled !== false
+    hibernationEnabled: data.hibernationEnabled !== false,
+    autoHibernateMinutes: data.autoHibernateMinutes !== undefined ? data.autoHibernateMinutes : 30,
+    dockEnabled: data.dockEnabled !== false,
+    dockCollapsed: !!data.dockCollapsed,
+    webPanels: data.webPanels || DEFAULT_WEB_PANELS,
+    activeWebPanelId: data.activeWebPanelId || 'chatgpt',
+    activeView: data.activeView || 'workspaces'
   };
 }
 
@@ -150,6 +209,27 @@ async function hibernateBackgroundTabs() {
   return discardedCount;
 }
 
+// Periodic Tab Auto-Hibernation
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name === 'auto_hibernate_check') {
+    const { autoHibernateMinutes } = await chrome.storage.local.get(['autoHibernateMinutes']);
+    if (autoHibernateMinutes && autoHibernateMinutes > 0) {
+      const thresholdMs = autoHibernateMinutes * 60 * 1000;
+      const now = Date.now();
+      const tabs = await chrome.tabs.query({ active: false, discarded: false });
+      for (const tab of tabs) {
+        if (tab.id && tab.url && !tab.url.startsWith('chrome://') && tab.lastAccessed) {
+          if (now - tab.lastAccessed > thresholdMs) {
+            try {
+              await chrome.tabs.discard(tab.id);
+            } catch {}
+          }
+        }
+      }
+    }
+  }
+});
+
 // Handle Keyboard Shortcuts (Alt+1 .. Alt+6)
 chrome.commands.onCommand.addListener(async (command) => {
   const state = await getState();
@@ -162,7 +242,7 @@ chrome.commands.onCommand.addListener(async (command) => {
   }
 });
 
-// Handle IPC Messages from SidePanel and Popup
+// Handle IPC Messages from SidePanel, Options, and Content Scripts
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.action === 'GET_STATE') {
     getState().then(sendResponse);
@@ -215,9 +295,65 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.action === 'OPEN_SIDE_PANEL') {
-    if (chrome.sidePanel && chrome.sidePanel.open && sender.tab && sender.tab.windowId) {
-      chrome.sidePanel.open({ windowId: sender.tab.windowId }).catch(() => {});
-    }
+    (async () => {
+      if (msg.targetView) {
+        await chrome.storage.local.set({ activeView: msg.targetView });
+      }
+      if (msg.targetWebPanel) {
+        await chrome.storage.local.set({ activeWebPanelId: msg.targetWebPanel });
+      }
+      const windowId = (sender.tab && sender.tab.windowId) || (await chrome.windows.getCurrent()).id;
+      if (chrome.sidePanel && chrome.sidePanel.open && windowId) {
+        await chrome.sidePanel.open({ windowId }).catch(() => {});
+      }
+      // Broadcast view change to already open side panel
+      chrome.runtime.sendMessage({
+        action: 'SWITCH_VIEW_DIRECT',
+        view: msg.targetView,
+        panelId: msg.targetWebPanel
+      }).catch(() => {});
+      sendResponse({ success: true });
+    })();
+    return true;
+  }
+
+  if (msg.action === 'SAVE_SETTINGS') {
+    chrome.storage.local.set(msg.settings).then(async () => {
+      const state = await getState();
+      chrome.runtime.sendMessage({ action: 'STATE_CHANGED' }).catch(() => {});
+      sendResponse(state);
+    });
+    return true;
+  }
+
+  if (msg.action === 'ADD_WEB_PANEL') {
+    getState().then(async (state) => {
+      const id = 'wp_' + Date.now();
+      const panels = state.webPanels || [];
+      panels.push({
+        id,
+        name: msg.name || 'Web Panel',
+        url: msg.url,
+        icon: msg.icon || 'globe'
+      });
+      await chrome.storage.local.set({ webPanels: panels, activeWebPanelId: id });
+      chrome.runtime.sendMessage({ action: 'STATE_CHANGED' }).catch(() => {});
+      sendResponse(await getState());
+    });
+    return true;
+  }
+
+  if (msg.action === 'REMOVE_WEB_PANEL') {
+    getState().then(async (state) => {
+      const panels = (state.webPanels || []).filter(p => p.id !== msg.panelId);
+      let activeId = state.activeWebPanelId;
+      if (activeId === msg.panelId) {
+        activeId = panels[0] ? panels[0].id : 'chatgpt';
+      }
+      await chrome.storage.local.set({ webPanels: panels, activeWebPanelId: activeId });
+      chrome.runtime.sendMessage({ action: 'STATE_CHANGED' }).catch(() => {});
+      sendResponse(await getState());
+    });
     return true;
   }
 });

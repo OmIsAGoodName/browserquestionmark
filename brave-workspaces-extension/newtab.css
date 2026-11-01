@@ -195,6 +195,11 @@ iframe,
   border-color: rgba(134, 239, 172, 0.3);
 }
 
+.bottom-btn.ai-btn:hover {
+  color: #a5b4fc;
+  border-color: rgba(165, 180, 252, 0.3);
+}
+
 /* ================= DASHBOARD MAIN ================= */
 .dashboard-main {
   flex: 1;

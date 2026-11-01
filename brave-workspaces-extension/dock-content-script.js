@@ -47,7 +47,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 12px 0 16px 0;
+      padding: 12px 0 14px 0;
       box-sizing: border-box;
       user-select: none;
       transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
@@ -73,7 +73,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       cursor: pointer;
       position: relative;
       transition: all 0.15s ease;
@@ -87,7 +87,7 @@
     .ws-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 9px;
       align-items: center;
       flex: 1;
       width: 100%;
@@ -167,17 +167,17 @@
     .dock-bottom {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
       width: 100%;
       border-top: 1px solid rgba(255, 255, 255, 0.08);
-      padding-top: 12px;
+      padding-top: 10px;
     }
 
     .bottom-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
       background: transparent;
       border: 1px solid transparent;
       color: #64748b;
@@ -199,6 +199,11 @@
     .bottom-btn.ram-btn:hover {
       color: #86efac;
       border-color: rgba(134, 239, 172, 0.3);
+    }
+
+    .bottom-btn.ai-btn:hover {
+      color: #a5b4fc;
+      border-color: rgba(165, 180, 252, 0.3);
     }
 
     /* Switch Notification Toast */
@@ -243,15 +248,34 @@
     <div class="ws-list" id="aura-ws-list"></div>
 
     <div class="dock-bottom">
+      <!-- AI Web Panels Button (ChatGPT, Gemini, Claude) -->
+      <button class="bottom-btn ai-btn" id="aura-ai-btn" title="AI Panels (ChatGPT, Gemini, Claude)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <div class="tooltip">AI Panels (ChatGPT, Gemini, Claude)</div>
+      </button>
+
+      <!-- Hibernate RAM Button -->
       <button class="bottom-btn ram-btn" id="aura-ram-btn" title="Hibernate RAM">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
         </svg>
         <div class="tooltip">Hibernate RAM (Discard Idle Tabs)</div>
       </button>
 
+      <!-- Settings Button -->
+      <button class="bottom-btn" id="aura-settings-btn" title="Aura Settings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <div class="tooltip">Aura Settings</div>
+      </button>
+
+      <!-- Collapse / Auto-hide Toggle Button -->
       <button class="bottom-btn" id="aura-toggle-collapse" title="Toggle Dock (Show / Auto-hide)">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="15 18 9 12 15 6"></polyline>
         </svg>
         <div class="tooltip">Auto-hide Strip</div>
@@ -276,12 +300,29 @@
   const wsListContainer = shadow.getElementById('aura-ws-list');
   const toastEl = shadow.getElementById('aura-toast');
   const ramBtn = shadow.getElementById('aura-ram-btn');
+  const aiBtn = shadow.getElementById('aura-ai-btn');
+  const settingsBtn = shadow.getElementById('aura-settings-btn');
   const toggleCollapseBtn = shadow.getElementById('aura-toggle-collapse');
   const logoEl = shadow.getElementById('aura-logo');
 
+  // Open side panel directly to workspaces
   if (logoEl) {
     logoEl.addEventListener('click', () => {
-      chrome.runtime.sendMessage({ action: 'OPEN_SIDE_PANEL' });
+      chrome.runtime.sendMessage({ action: 'OPEN_SIDE_PANEL', targetView: 'workspaces' });
+    });
+  }
+
+  // Open side panel directly to AI Panels
+  if (aiBtn) {
+    aiBtn.addEventListener('click', () => {
+      chrome.runtime.sendMessage({ action: 'OPEN_SIDE_PANEL', targetView: 'ai' });
+    });
+  }
+
+  // Open side panel directly to Settings
+  if (settingsBtn) {
+    settingsBtn.addEventListener('click', () => {
+      chrome.runtime.sendMessage({ action: 'OPEN_SIDE_PANEL', targetView: 'settings' });
     });
   }
 
@@ -325,6 +366,19 @@
   function syncState() {
     chrome.runtime.sendMessage({ action: 'GET_STATE' }, (response) => {
       if (chrome.runtime.lastError || !response) return;
+
+      if (response.dockEnabled === false) {
+        dock.style.display = 'none';
+      } else {
+        dock.style.display = 'flex';
+      }
+
+      if (response.dockCollapsed) {
+        dock.classList.add('collapsed');
+      } else {
+        dock.classList.remove('collapsed');
+      }
+
       renderWorkspaces(response.workspaces || [], response.activeWorkspaceId);
     });
   }
@@ -332,13 +386,20 @@
   // Listen for storage or message updates
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local') {
-      chrome.storage.local.get(['workspaces', 'activeWorkspaceId', 'dockCollapsed'], (data) => {
-        renderWorkspaces(data.workspaces || [], data.activeWorkspaceId);
+      chrome.storage.local.get(['workspaces', 'activeWorkspaceId', 'dockCollapsed', 'dockEnabled'], (data) => {
+        if (data.dockEnabled === false) {
+          dock.style.display = 'none';
+        } else {
+          dock.style.display = 'flex';
+        }
+
         if (data.dockCollapsed) {
           dock.classList.add('collapsed');
         } else {
           dock.classList.remove('collapsed');
         }
+
+        renderWorkspaces(data.workspaces || [], data.activeWorkspaceId);
       });
     }
   });
@@ -358,12 +419,6 @@
   });
 
   // Toggle Collapse / Auto-hide
-  chrome.storage.local.get(['dockCollapsed'], (data) => {
-    if (data.dockCollapsed) {
-      dock.classList.add('collapsed');
-    }
-  });
-
   toggleCollapseBtn.addEventListener('click', () => {
     const isCollapsed = dock.classList.toggle('collapsed');
     chrome.storage.local.set({ dockCollapsed: isCollapsed });

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aura Settings</title>
+  <link rel="stylesheet" href="sidepanel.css">
+  <style>
+    body {
+      max-width: 640px;
+      margin: 30px auto;
+      height: auto;
+      padding: 24px;
+      background: #0f1014;
+    }
+    .panel-header {
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+    }
+    .btn-close-panel {
+      display: none;
+    }
+    .nav-tabs {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="sidepanel-container">
+    <header class="panel-header">
+      <div class="header-brand">
+        <div class="brand-dot"></div>
+        <span class="brand-title" style="font-size:16px;">Aura Workspaces & AI Settings</span>
+      </div>
+      <div class="header-right">
+        <button class="btn-hibernate" id="btn-hibernate">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
+          </svg>
+          <span>Hibernate RAM</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="view-content active" id="view-settings">
+      <div class="settings-section">
+        <div class="settings-section-title">Webpage Floating Dock</div>
+        <div class="settings-card">
+          <div class="setting-item">
+            <div class="setting-info">
+              <div class="setting-name">Show Injected Left Dock</div>
+              <div class="setting-desc">Show the Opera GX floating dock strip on all web pages.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="setting-dock-enabled">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-info">
+              <div class="setting-name">Auto-hide Dock on Edge</div>
+              <div class="setting-desc">Keep the floating dock collapsed on the screen edge until hovered.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="setting-dock-collapsed">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">Smart RAM Saver (Tab Hibernation)</div>
+        <div class="settings-card">
+          <div class="setting-item">
+            <div class="setting-info">
+              <div class="setting-name">Auto Tab Hibernation</div>
+              <div class="setting-desc">Automatically suspend inactive background tabs to save RAM.</div>
+            </div>
+            <select class="setting-select" id="setting-auto-hibernate">
+              <option value="0">Disabled (Manual only)</option>
+              <option value="15">After 15 minutes idle</option>
+              <option value="30">After 30 minutes idle</option>
+              <option value="60">After 1 hour idle</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-info">
+              <div class="setting-name">Hibernate Inactive Workspaces</div>
+              <div class="setting-desc">Auto-discard tabs when switching away from a workspace.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="setting-hibernate-on-switch">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">AI Web Panels Configuration</div>
+        <div class="settings-card">
+          <div class="setting-item">
+            <div class="setting-info">
+              <div class="setting-name">Default Panel on Open</div>
+              <div class="setting-desc">Which AI opens by default when clicking AI Panels.</div>
+            </div>
+            <select class="setting-select" id="setting-default-ai">
+              <option value="chatgpt">ChatGPT</option>
+              <option value="gemini">Gemini</option>
+              <option value="claude">Claude</option>
+            </select>
+          </div>
+
+          <div class="setting-custom-panel-form">
+            <div class="setting-desc" style="margin-bottom:6px;">Add Custom Web Panel URL:</div>
+            <div class="custom-panel-inputs">
+              <input type="text" class="form-input" id="input-custom-panel-name" placeholder="Name (e.g. Perplexity)">
+              <input type="url" class="form-input" id="input-custom-panel-url" placeholder="https://perplexity.ai">
+              <button class="btn-save" id="btn-add-custom-panel">+ Add</button>
+            </div>
+          </div>
+
+          <div class="custom-panels-list" id="custom-panels-list">
+            <!-- Injected custom panels list -->
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">Brave Debloat Optimizer</div>
+        <div class="settings-card">
+          <div class="debloat-banner">
+            <div class="debloat-badge">Active</div>
+            <div class="debloat-text">
+              <strong>Official Policies Applied:</strong> Brave Rewards (BAT), Web3 Crypto Wallet, Brave VPN, and Brave News are stripped out to maximize memory & CPU speed.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <button class="btn-reset-defaults" id="btn-reset-defaults">Restore All Settings to Defaults</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Hidden dummy elements to satisfy sidepanel.js bindings if loaded -->
+  <div style="display:none;">
+    <div id="workspace-grid"></div>
+    <div id="tabs-list"></div>
+    <div id="active-ws-name"></div>
+    <button id="btn-create-tab"></button>
+    <button id="btn-open-add-ws"></button>
+    <div id="modal-add-ws"></div>
+    <button id="modal-close"></button>
+    <button id="btn-cancel-modal"></button>
+    <button id="btn-save-ws"></button>
+    <input id="input-ws-name">
+    <select id="select-ws-icon"></select>
+    <div id="ai-pill-selector"></div>
+    <div id="ai-frames-container"></div>
+    <button id="btn-ai-reload"></button>
+    <button id="btn-ai-popout"></button>
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

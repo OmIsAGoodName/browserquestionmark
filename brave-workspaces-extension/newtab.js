@@ -181,11 +181,21 @@ if (dockRamBtn) {
 
 if (dockLogo) {
   dockLogo.addEventListener('click', () => {
-    chrome.windows.getCurrent((win) => {
-      if (chrome.sidePanel && chrome.sidePanel.open && win.id) {
-        chrome.sidePanel.open({ windowId: win.id }).catch(() => {});
-      }
-    });
+    chrome.runtime.sendMessage({ action: 'OPEN_SIDE_PANEL', targetView: 'workspaces' });
+  });
+}
+
+const dockAiBtn = document.getElementById('dock-ai-btn');
+if (dockAiBtn) {
+  dockAiBtn.addEventListener('click', () => {
+    chrome.runtime.sendMessage({ action: 'OPEN_SIDE_PANEL', targetView: 'ai' });
+  });
+}
+
+const dockSettingsBtn = document.getElementById('dock-settings-btn');
+if (dockSettingsBtn) {
+  dockSettingsBtn.addEventListener('click', () => {
+    chrome.runtime.sendMessage({ action: 'OPEN_SIDE_PANEL', targetView: 'settings' });
   });
 }
 

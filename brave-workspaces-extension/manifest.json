@@ -7,8 +7,26 @@
     "tabs",
     "tabGroups",
     "storage",
-    "sidePanel"
+    "sidePanel",
+    "alarms",
+    "declarativeNetRequest"
   ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "ruleset_webpanels",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
