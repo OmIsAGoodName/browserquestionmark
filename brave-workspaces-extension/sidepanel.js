@@ -197,9 +197,21 @@ async function renderTabs() {
       currentWindow = allWins[0];
     } catch {}
   }
-  if (!currentWindow || !currentWindow.tabs) return;
+  // Filter tabs: only show tabs belonging to active workspace (exclude other workspace groups)
+  const otherGroupIds = new Set();
+  if (currentState.wsGroupMap) {
+    for (const [wsId, gId] of Object.entries(currentState.wsGroupMap)) {
+      if (wsId !== currentState.activeWorkspaceId && gId) {
+        otherGroupIds.add(gId);
+      }
+    }
+  }
 
-  const wsTabs = currentWindow.tabs.filter(tab => tab.url && !tab.url.startsWith('chrome-extension://'));
+  const wsTabs = currentWindow.tabs.filter(tab => {
+    if (!tab.url || tab.url.startsWith('chrome-extension://')) return false;
+    if (tab.groupId && otherGroupIds.has(tab.groupId)) return false;
+    return true;
+  });
 
   if (wsTabs.length === 0) {
     const emptyNotice = document.createElement('div');

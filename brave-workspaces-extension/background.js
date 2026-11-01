@@ -1,11 +1,11 @@
 // Aura Workspaces for Brave - Background Service Worker
-// Clean Single-Window Architecture: Zero Background Windows, Zero Tab Groups Clutter!
+// Option 3: Ultra-Compact Dots (Tabs Stay Alive 100%, Zero Reloads, Zero Taskbar Windows!)
 
 const DEFAULT_WORKSPACES = [
-  { id: 'ws_general', name: 'General', icon: 'compass', color: '#a5b4fc', tabs: [] },
-  { id: 'ws_work', name: 'Work & Code', icon: 'code', color: '#86efac', tabs: [] },
-  { id: 'ws_media', name: 'Media & Social', icon: 'tv', color: '#f472b6', tabs: [] },
-  { id: 'ws_research', name: 'Research', icon: 'book', color: '#fed7aa', tabs: [] }
+  { id: 'ws_general', name: 'General', icon: 'compass', color: 'blue', hexColor: '#a5b4fc' },
+  { id: 'ws_work', name: 'Work & Code', icon: 'code', color: 'green', hexColor: '#86efac' },
+  { id: 'ws_media', name: 'Media & Social', icon: 'tv', color: 'pink', hexColor: '#f472b6' },
+  { id: 'ws_research', name: 'Research', icon: 'book', color: 'orange', hexColor: '#fed7aa' }
 ];
 
 const DEFAULT_WEB_PANELS = [
@@ -14,30 +14,32 @@ const DEFAULT_WEB_PANELS = [
   { id: 'claude', name: 'Claude', url: 'https://claude.ai', icon: 'claude' }
 ];
 
-// Kill any orphaned vault windows immediately
-async function closeAllVaultWindows() {
+function getChromiumColor(hexOrName) {
+  const valid = ['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange'];
+  if (valid.includes(hexOrName)) return hexOrName;
+  const map = {
+    '#a5b4fc': 'blue',
+    '#86efac': 'green',
+    '#f472b6': 'pink',
+    '#fed7aa': 'orange',
+    '#7dd3fc': 'cyan',
+    '#d8b4fe': 'purple',
+    '#fca5a5': 'red'
+  };
+  return map[hexOrName] || 'blue';
+}
+
+// Clean up any old vault window if one was created previously
+async function cleanupOldVaultWindows() {
   try {
     const data = await chrome.storage.local.get(['vaultWindowId']);
     if (data.vaultWindowId) {
       await chrome.windows.remove(data.vaultWindowId).catch(() => {});
       await chrome.storage.local.remove(['vaultWindowId']);
     }
-    const allWins = await chrome.windows.getAll({ populate: true });
-    for (const w of allWins) {
-      if (w.tabs && w.tabs.length === 1 && (w.tabs[0].url === 'about:blank' || w.tabs[0].title === 'about:blank')) {
-        await chrome.windows.remove(w.id).catch(() => {});
-      }
-    }
-    // Clear any tab groups clutter
-    const allTabs = await chrome.tabs.query({});
-    const groupedIds = allTabs.filter(t => t.groupId && t.groupId !== -1).map(t => t.id);
-    if (groupedIds.length > 0) {
-      await chrome.tabs.ungroup(groupedIds).catch(() => {});
-    }
   } catch {}
 }
-
-closeAllVaultWindows();
+cleanupOldVaultWindows();
 
 // Initialize default storage on install or update
 chrome.runtime.onInstalled.addListener(async () => {
@@ -50,7 +52,8 @@ chrome.runtime.onInstalled.addListener(async () => {
     'dockCollapsed',
     'webPanels',
     'activeWebPanelId',
-    'activeView'
+    'activeView',
+    'wsGroupMap'
   ]);
 
   const updates = {};
@@ -79,12 +82,15 @@ chrome.runtime.onInstalled.addListener(async () => {
   if (!data.activeView) {
     updates.activeView = 'workspaces';
   }
+  if (!data.wsGroupMap) {
+    updates.wsGroupMap = {};
+  }
 
   if (Object.keys(updates).length > 0) {
     await chrome.storage.local.set(updates);
   }
 
-  await closeAllVaultWindows();
+  await cleanupOldVaultWindows();
   const state = await getState();
   updateContextMenus(state.workspaces, state.activeWorkspaceId);
 });
@@ -111,7 +117,8 @@ async function getState() {
     'dockCollapsed',
     'webPanels',
     'activeWebPanelId',
-    'activeView'
+    'activeView',
+    'wsGroupMap'
   ]);
   return {
     workspaces: data.workspaces || DEFAULT_WORKSPACES,
@@ -122,11 +129,12 @@ async function getState() {
     dockCollapsed: !!data.dockCollapsed,
     webPanels: data.webPanels || DEFAULT_WEB_PANELS,
     activeWebPanelId: data.activeWebPanelId || 'chatgpt',
-    activeView: data.activeView || 'workspaces'
+    activeView: data.activeView || 'workspaces',
+    wsGroupMap: data.wsGroupMap || {}
   };
 }
 
-// Robust target browser window finder
+// Robust normal window finder
 async function getTargetBrowserWindow(hintWindowId) {
   if (hintWindowId) {
     try {
@@ -146,8 +154,8 @@ async function getTargetBrowserWindow(hintWindowId) {
 }
 
 // ==============================================================================
-// CORE: CLEAN SINGLE-WINDOW WORKSPACE SWITCHING
-// Zero background windows, Zero tab group clutter on top!
+// CORE: ULTRA-COMPACT DOTS WORKSPACE SWITCHING
+// Inactive workspaces are collapsed to tiny colored dots on the far left!
 // ==============================================================================
 let isSwitching = false;
 async function switchWorkspace(targetWorkspaceId, hintWindowId) {
@@ -156,76 +164,97 @@ async function switchWorkspace(targetWorkspaceId, hintWindowId) {
 
   try {
     const state = await getState();
-    if (state.activeWorkspaceId === targetWorkspaceId) {
+    const activeWin = await getTargetBrowserWindow(hintWindowId);
+    if (!activeWin || !activeWin.tabs) {
       isSwitching = false;
       return;
     }
 
-    const currentWindow = await getTargetBrowserWindow(hintWindowId);
-    if (!currentWindow || !currentWindow.tabs) {
-      isSwitching = false;
-      return;
-    }
-
-    // 1. Capture current workspace tabs (excluding internal extensions)
-    const currentTabs = currentWindow.tabs.map(t => ({
-      url: t.url,
-      title: t.title,
-      pinned: t.pinned,
-      active: t.active
-    })).filter(t => t.url && !t.url.startsWith('chrome-extension://'));
-
-    const updatedWorkspaces = state.workspaces.map(ws => {
-      if (ws.id === state.activeWorkspaceId) {
-        return {
-          ...ws,
-          tabs: currentTabs.length > 0 ? currentTabs : [{ url: 'chrome://newtab', title: 'New Tab', active: true }]
-        };
-      }
-      return ws;
-    });
-
-    const targetWs = updatedWorkspaces.find(ws => ws.id === targetWorkspaceId);
+    const targetWs = state.workspaces.find(ws => ws.id === targetWorkspaceId);
     if (!targetWs) {
       isSwitching = false;
       return;
     }
 
-    // 2. Prepare target tabs to open
-    const tabsToOpen = (targetWs.tabs && targetWs.tabs.length > 0)
-      ? targetWs.tabs
-      : [{ url: 'chrome://newtab', title: 'New Tab', active: true }];
+    // Query existing groups & tabs in current window
+    const groups = await chrome.tabGroups.query({ windowId: activeWin.id });
+    const tabs = await chrome.tabs.query({ windowId: activeWin.id });
 
-    const oldTabIds = currentWindow.tabs.map(t => t.id);
+    let wsGroupMap = state.wsGroupMap || {};
 
-    // 3. Create target workspace tabs first (do NOT discard so they load fast from cache)
-    const newTabPromises = tabsToOpen.map(async (tabData, idx) => {
-      const isInitialActive = tabData.active || idx === 0;
-      return await chrome.tabs.create({
-        windowId: currentWindow.id,
-        url: tabData.url,
-        pinned: !!tabData.pinned,
-        active: isInitialActive
+    // 1. Ensure a group exists for target workspace
+    let targetGroupId = wsGroupMap[targetWorkspaceId];
+    let targetGroup = groups.find(g => g.id === targetGroupId);
+
+    // If target group doesn't exist yet in this window, create it
+    if (!targetGroup) {
+      const createdTab = await chrome.tabs.create({
+        windowId: activeWin.id,
+        url: 'chrome://newtab',
+        active: true
       });
-    });
+      targetGroupId = await chrome.tabs.group({
+        tabIds: [createdTab.id]
+      });
+      targetGroup = await chrome.tabGroups.update(targetGroupId, {
+        title: '', // Empty title = tiny compact dot!
+        color: getChromiumColor(targetWs.color || targetWs.hexColor),
+        collapsed: false
+      });
+      wsGroupMap[targetWorkspaceId] = targetGroupId;
+    } else {
+      // Expand target group with empty title (no text clutter!)
+      await chrome.tabGroups.update(targetGroupId, {
+        title: '',
+        color: getChromiumColor(targetWs.color || targetWs.hexColor),
+        collapsed: false
+      });
 
-    await Promise.all(newTabPromises);
-
-    // 4. Remove previous workspace tabs
-    if (oldTabIds.length > 0) {
-      await chrome.tabs.remove(oldTabIds).catch(() => {});
+      // Activate the first tab in the target group
+      const targetTabs = tabs.filter(t => t.groupId === targetGroupId);
+      if (targetTabs.length > 0) {
+        await chrome.tabs.update(targetTabs[0].id, { active: true }).catch(() => {});
+      } else {
+        const createdTab = await chrome.tabs.create({
+          windowId: activeWin.id,
+          url: 'chrome://newtab',
+          active: true
+        });
+        await chrome.tabs.group({ tabIds: [createdTab.id], groupId: targetGroupId });
+      }
     }
 
-    // 5. Update state
+    // 2. Collapse ALL other workspace groups to tiny minimal dots
+    const updatedGroups = await chrome.tabGroups.query({ windowId: activeWin.id });
+    for (const g of updatedGroups) {
+      if (g.id !== targetGroupId) {
+        await chrome.tabGroups.update(g.id, {
+          title: '', // No text = tiny dot
+          collapsed: true
+        }).catch(() => {});
+      }
+    }
+
+    // 3. Move inactive dots to the far left corner (index 0)
+    for (const g of updatedGroups) {
+      if (g.id !== targetGroupId) {
+        await chrome.tabGroups.move(g.id, { index: 0 }).catch(() => {});
+      }
+    }
+
+    // 4. Position the active workspace group right after the dots
+    await chrome.tabGroups.move(targetGroupId, { index: -1 }).catch(() => {});
+
+    // 5. Save state
     await chrome.storage.local.set({
-      workspaces: updatedWorkspaces,
-      activeWorkspaceId: targetWorkspaceId
+      activeWorkspaceId: targetWorkspaceId,
+      wsGroupMap: wsGroupMap
     });
 
     // 6. Update context menus
-    updateContextMenus(updatedWorkspaces, targetWorkspaceId);
+    updateContextMenus(state.workspaces, targetWorkspaceId);
 
-    // 7. Notify all UI views
+    // 7. Notify all extension views
     chrome.runtime.sendMessage({ action: 'STATE_CHANGED' }).catch(() => {});
 
   } catch (err) {
@@ -236,41 +265,57 @@ async function switchWorkspace(targetWorkspaceId, hintWindowId) {
 }
 
 // ==============================================================================
-// SHIFT / MOVE TAB TO ANOTHER WORKSPACE
+// SHIFT / MOVE TAB TO ANOTHER WORKSPACE WITHOUT KILLING OR RELOADING IT
+// Moves the tab into the target workspace's group (which is collapsed)
 // ==============================================================================
 async function moveTabToWorkspace(tabId, targetWorkspaceId) {
   try {
     const state = await getState();
     if (state.activeWorkspaceId === targetWorkspaceId) return true;
 
-    const tab = await chrome.tabs.get(tabId);
-    if (!tab) return false;
-
     const activeWin = await getTargetBrowserWindow();
     if (!activeWin || !activeWin.tabs) return false;
 
-    const remainingTabs = activeWin.tabs.filter(t => t.id !== tabId && t.url && !t.url.startsWith('chrome-extension://'));
+    const targetWs = state.workspaces.find(w => w.id === targetWorkspaceId);
+    if (!targetWs) return false;
 
-    // If it was the only tab in the window, open a new tab first so window never closes
-    if (remainingTabs.length === 0) {
-      await chrome.tabs.create({ windowId: activeWin.id, url: 'chrome://newtab', active: true });
+    let wsGroupMap = state.wsGroupMap || {};
+    let targetGroupId = wsGroupMap[targetWorkspaceId];
+
+    const groups = await chrome.tabGroups.query({ windowId: activeWin.id });
+    let targetGroup = groups.find(g => g.id === targetGroupId);
+
+    // If target group doesn't exist yet, group tab into a new group for target workspace
+    if (!targetGroup) {
+      targetGroupId = await chrome.tabs.group({ tabIds: [tabId] });
+      await chrome.tabGroups.update(targetGroupId, {
+        title: '',
+        color: getChromiumColor(targetWs.color || targetWs.hexColor),
+        collapsed: true
+      });
+      // Move to far left as a compact dot
+      await chrome.tabGroups.move(targetGroupId, { index: 0 }).catch(() => {});
+      wsGroupMap[targetWorkspaceId] = targetGroupId;
+      await chrome.storage.local.set({ wsGroupMap: wsGroupMap });
+    } else {
+      // Move tab into target group (it will automatically collapse into target's dot)
+      await chrome.tabs.group({ tabIds: [tabId], groupId: targetGroupId });
+      await chrome.tabGroups.update(targetGroupId, { title: '', collapsed: true });
     }
 
-    // Save this tab into target workspace's tab list
-    const updatedWorkspaces = state.workspaces.map(ws => {
-      if (ws.id === targetWorkspaceId) {
-        const tabs = ws.tabs || [];
-        tabs.push({ url: tab.url, title: tab.title, pinned: tab.pinned, active: false });
-        return { ...ws, tabs };
+    // Check if active workspace now has 0 tabs -> open a newtab so window stays healthy
+    const activeGroupId = wsGroupMap[state.activeWorkspaceId];
+    if (activeGroupId) {
+      const remainingTabs = await chrome.tabs.query({ windowId: activeWin.id, groupId: activeGroupId });
+      if (remainingTabs.length === 0) {
+        const createdTab = await chrome.tabs.create({
+          windowId: activeWin.id,
+          url: 'chrome://newtab',
+          active: true
+        });
+        await chrome.tabs.group({ tabIds: [createdTab.id], groupId: activeGroupId });
       }
-      return ws;
-    });
-
-    // Remove tab from current window
-    await chrome.tabs.remove(tabId).catch(() => {});
-
-    // Save updated workspaces
-    await chrome.storage.local.set({ workspaces: updatedWorkspaces });
+    }
 
     chrome.runtime.sendMessage({ action: 'STATE_CHANGED' }).catch(() => {});
     return true;
@@ -280,7 +325,52 @@ async function moveTabToWorkspace(tabId, targetWorkspaceId) {
   }
 }
 
-// Right-Click Context Menu to Move Tab to Any Workspace
+// Auto-group newly created tabs (Ctrl+T or link clicks) into active workspace
+chrome.tabs.onCreated.addListener(async (tab) => {
+  if (!tab.windowId || tab.url?.startsWith('chrome-extension://')) return;
+
+  try {
+    const state = await getState();
+    const activeWs = state.workspaces.find(w => w.id === state.activeWorkspaceId);
+    if (!activeWs) return;
+
+    const groups = await chrome.tabGroups.query({ windowId: tab.windowId });
+    const wsGroupMap = state.wsGroupMap || {};
+    let activeGroupId = wsGroupMap[state.activeWorkspaceId];
+    let activeGroup = groups.find(g => g.id === activeGroupId);
+
+    if (activeGroup) {
+      await chrome.tabs.group({ tabIds: [tab.id], groupId: activeGroup.id }).catch(() => {});
+    } else {
+      const newGroupId = await chrome.tabs.group({ tabIds: [tab.id] });
+      await chrome.tabGroups.update(newGroupId, {
+        title: '',
+        color: getChromiumColor(activeWs.color || activeWs.hexColor),
+        collapsed: false
+      });
+      wsGroupMap[state.activeWorkspaceId] = newGroupId;
+      await chrome.storage.local.set({ wsGroupMap });
+    }
+  } catch {}
+});
+
+// When user clicks directly on a collapsed dot in Brave's tab bar to expand it
+chrome.tabGroups.onUpdated.addListener(async (group) => {
+  if (group.collapsed === false) {
+    try {
+      const state = await getState();
+      const wsGroupMap = state.wsGroupMap || {};
+      for (const wsId in wsGroupMap) {
+        if (wsGroupMap[wsId] === group.id && wsId !== state.activeWorkspaceId) {
+          await switchWorkspace(wsId, group.windowId);
+          break;
+        }
+      }
+    } catch {}
+  }
+});
+
+// Context Menus: Right-click page or tab -> Move Tab to Workspace
 function updateContextMenus(workspaces, activeWorkspaceId) {
   if (!chrome.contextMenus) return;
   try {
@@ -392,7 +482,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     getState().then(async (state) => {
       if (state.workspaces.length <= 1) return sendResponse(state);
       const filtered = state.workspaces.filter(w => w.id !== msg.workspaceId);
-      await chrome.storage.local.set({ workspaces: filtered });
+      const wsGroupMap = state.wsGroupMap || {};
+      const grpId = wsGroupMap[msg.workspaceId];
+      if (grpId) {
+        try {
+          const win = await getTargetBrowserWindow();
+          if (win) {
+            const tabs = await chrome.tabs.query({ windowId: win.id, groupId: grpId });
+            const tabIds = tabs.map(t => t.id);
+            if (tabIds.length > 0) chrome.tabs.remove(tabIds).catch(() => {});
+          }
+        } catch {}
+        delete wsGroupMap[msg.workspaceId];
+      }
+
+      await chrome.storage.local.set({ workspaces: filtered, wsGroupMap });
       if (state.activeWorkspaceId === msg.workspaceId) {
         await switchWorkspace(filtered[0].id, senderWinId);
       }
