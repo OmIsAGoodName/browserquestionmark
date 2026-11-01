@@ -178,7 +178,7 @@ function renderWorkspaces() {
   });
 }
 
-// Render active tabs in current window (filtered to active workspace)
+// Render active tabs in current window (active workspace tabs)
 async function renderTabs() {
   if (!tabsListEl) return;
   tabsListEl.innerHTML = '';
@@ -190,23 +190,7 @@ async function renderTabs() {
   const currentWindow = await chrome.windows.getCurrent({ populate: true });
   if (!currentWindow || !currentWindow.tabs) return;
 
-  // Match active workspace group
-  let activeGroupId = null;
-  if (chrome.tabGroups && activeWs) {
-    try {
-      const groups = await chrome.tabGroups.query({ windowId: currentWindow.id });
-      const grp = groups.find(g => g.title === activeWs.name);
-      if (grp) activeGroupId = grp.id;
-    } catch {}
-  }
-
-  const wsTabs = currentWindow.tabs.filter(tab => {
-    if (tab.url && tab.url.startsWith('chrome-extension://')) return false;
-    if (activeGroupId !== null) {
-      return tab.groupId === activeGroupId;
-    }
-    return true;
-  });
+  const wsTabs = currentWindow.tabs.filter(tab => tab.url && !tab.url.startsWith('chrome-extension://'));
 
   if (wsTabs.length === 0) {
     const emptyNotice = document.createElement('div');
@@ -472,20 +456,8 @@ if (btnHibernate) {
 
 // Create new tab in active workspace
 if (btnCreateTab) {
-  btnCreateTab.onclick = async () => {
-    const activeWs = currentState.workspaces.find(w => w.id === currentState.activeWorkspaceId);
-    const win = await chrome.windows.getCurrent();
-    const newTab = await chrome.tabs.create({ url: 'chrome://newtab', windowId: win.id, active: true });
-    if (activeWs && chrome.tabGroups) {
-      try {
-        const groups = await chrome.tabGroups.query({ windowId: win.id });
-        const grp = groups.find(g => g.title === activeWs.name);
-        if (grp) {
-          await chrome.tabs.group({ tabIds: [newTab.id], groupId: grp.id });
-        }
-      } catch {}
-    }
-    renderTabs();
+  btnCreateTab.onclick = () => {
+    chrome.tabs.create({ url: 'chrome://newtab' }).then(renderTabs);
   };
 }
 
