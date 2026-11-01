@@ -166,15 +166,22 @@ async function getVaultWindow(activeWinId) {
   }
 
   // Create an offscreen minimized vault window with an about:blank keeper tab
-  const newVault = await chrome.windows.create({
-    url: 'about:blank',
-    focused: false,
-    state: 'minimized',
-    left: 20000,
-    top: 20000,
-    width: 200,
-    height: 200
-  });
+  let newVault;
+  try {
+    newVault = await chrome.windows.create({
+      url: 'about:blank',
+      focused: false,
+      state: 'minimized'
+    });
+  } catch (err) {
+    console.warn('Fallback vault window creation:', err);
+    newVault = await chrome.windows.create({
+      url: 'about:blank',
+      focused: false,
+      width: 100,
+      height: 100
+    });
+  }
 
   vaultWindowId = newVault.id;
   await chrome.storage.local.set({ vaultWindowId: newVault.id });

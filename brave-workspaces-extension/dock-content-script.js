@@ -305,32 +305,57 @@
   const toggleCollapseBtn = shadow.getElementById('aura-toggle-collapse');
   const logoEl = shadow.getElementById('aura-logo');
 
+  function showToast(text) {
+    if (!toastEl) return;
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    setTimeout(() => toastEl.classList.remove('show'), 2000);
+  }
+
+  // Safe runtime message wrapper that handles extension reloads gracefully
+  function safeSendRuntimeMessage(msg, callback) {
+    if (!chrome.runtime || !chrome.runtime.id) {
+      showToast('Extension reloaded. Refreshing page...');
+      setTimeout(() => { window.location.reload(); }, 600);
+      return;
+    }
+    try {
+      chrome.runtime.sendMessage(msg, (response) => {
+        if (chrome.runtime.lastError) {
+          const err = chrome.runtime.lastError.message || '';
+          if (err.includes('Extension context invalidated') || err.includes('Could not establish connection')) {
+            showToast('Extension reloaded. Refreshing page...');
+            setTimeout(() => { window.location.reload(); }, 600);
+          }
+          return;
+        }
+        if (callback) callback(response);
+      });
+    } catch (err) {
+      showToast('Extension reloaded. Refreshing page...');
+      setTimeout(() => { window.location.reload(); }, 600);
+    }
+  }
+
   // Open side panel directly to workspaces
   if (logoEl) {
     logoEl.addEventListener('click', () => {
-      chrome.runtime.sendMessage({ action: 'OPEN_SIDE_PANEL', targetView: 'workspaces' });
+      safeSendRuntimeMessage({ action: 'OPEN_SIDE_PANEL', targetView: 'workspaces' });
     });
   }
 
   // Open side panel directly to AI Panels
   if (aiBtn) {
     aiBtn.addEventListener('click', () => {
-      chrome.runtime.sendMessage({ action: 'OPEN_SIDE_PANEL', targetView: 'ai' });
+      safeSendRuntimeMessage({ action: 'OPEN_SIDE_PANEL', targetView: 'ai' });
     });
   }
 
   // Open side panel directly to Settings
   if (settingsBtn) {
     settingsBtn.addEventListener('click', () => {
-      chrome.runtime.sendMessage({ action: 'OPEN_SIDE_PANEL', targetView: 'settings' });
+      safeSendRuntimeMessage({ action: 'OPEN_SIDE_PANEL', targetView: 'settings' });
     });
-  }
-
-  function showToast(text) {
-    if (!toastEl) return;
-    toastEl.textContent = text;
-    toastEl.classList.add('show');
-    setTimeout(() => toastEl.classList.remove('show'), 2000);
   }
 
   // Render Workspaces
@@ -352,7 +377,7 @@
       btn.addEventListener('click', () => {
         if (ws.id === activeWorkspaceId) return;
         showToast(`Switching to ${ws.name}...`);
-        chrome.runtime.sendMessage({
+        safeSendRuntimeMessage({
           action: 'SWITCH_WORKSPACE',
           workspaceId: ws.id
         });
@@ -364,8 +389,8 @@
 
   // Load Initial State
   function syncState() {
-    chrome.runtime.sendMessage({ action: 'GET_STATE' }, (response) => {
-      if (chrome.runtime.lastError || !response) return;
+    safeSendRuntimeMessage({ action: 'GET_STATE' }, (response) => {
+      if (!response) return;
 
       if (response.dockEnabled === false) {
         dock.style.display = 'none';
@@ -383,47 +408,62 @@
     });
   }
 
-  // Listen for storage or message updates
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local') {
-      chrome.storage.local.get(['workspaces', 'activeWorkspaceId', 'dockCollapsed', 'dockEnabled'], (data) => {
-        if (data.dockEnabled === false) {
-          dock.style.display = 'none';
-        } else {
-          dock.style.display = 'flex';
-        }
+  // Listen for storage or message updates safely
+  try {
+    if (chrome.storage && chrome.storage.onChanged) {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && chrome.runtime?.id) {
+          chrome.storage.local.get(['workspaces', 'activeWorkspaceId', 'dockCollapsed', 'dockEnabled'], (data) => {
+            if (!data) return;
+            if (data.dockEnabled === false) {
+              dock.style.display = 'none';
+            } else {
+              dock.style.display = 'flex';
+            }
 
-        if (data.dockCollapsed) {
-          dock.classList.add('collapsed');
-        } else {
-          dock.classList.remove('collapsed');
-        }
+            if (data.dockCollapsed) {
+              dock.classList.add('collapsed');
+            } else {
+              dock.classList.remove('collapsed');
+            }
 
-        renderWorkspaces(data.workspaces || [], data.activeWorkspaceId);
+            renderWorkspaces(data.workspaces || [], data.activeWorkspaceId);
+          });
+        }
       });
     }
-  });
 
-  chrome.runtime.onMessage.addListener((msg) => {
-    if (msg.action === 'STATE_CHANGED') {
-      syncState();
+    if (chrome.runtime && chrome.runtime.onMessage) {
+      chrome.runtime.onMessage.addListener((msg) => {
+        if (msg.action === 'STATE_CHANGED') {
+          syncState();
+        }
+      });
     }
-  });
+  } catch {}
 
   // RAM Hibernation button
-  ramBtn.addEventListener('click', () => {
-    chrome.runtime.sendMessage({ action: 'HIBERNATE_ALL' }, (res) => {
-      const count = (res && res.count) || 0;
-      showToast(count > 0 ? `Hibernated ${count} tabs to free RAM` : `All tabs already optimized!`);
+  if (ramBtn) {
+    ramBtn.addEventListener('click', () => {
+      safeSendRuntimeMessage({ action: 'HIBERNATE_ALL' }, (res) => {
+        const count = (res && res.count) || 0;
+        showToast(count > 0 ? `Hibernated ${count} tabs to free RAM` : `All tabs already optimized!`);
+      });
     });
-  });
+  }
 
   // Toggle Collapse / Auto-hide
-  toggleCollapseBtn.addEventListener('click', () => {
-    const isCollapsed = dock.classList.toggle('collapsed');
-    chrome.storage.local.set({ dockCollapsed: isCollapsed });
-    showToast(isCollapsed ? 'Dock set to Auto-hide on edge' : 'Dock pinned');
-  });
+  if (toggleCollapseBtn) {
+    toggleCollapseBtn.addEventListener('click', () => {
+      const isCollapsed = dock.classList.toggle('collapsed');
+      try {
+        if (chrome.storage && chrome.storage.local) {
+          chrome.storage.local.set({ dockCollapsed: isCollapsed });
+        }
+      } catch {}
+      showToast(isCollapsed ? 'Dock set to Auto-hide on edge' : 'Dock pinned');
+    });
+  }
 
   syncState();
 })();
