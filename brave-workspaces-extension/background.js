@@ -1,10 +1,11 @@
 // Aura Workspaces for Brave - Background Service Worker
+// Powered by Native Chromium Tab Groups: Tabs NEVER DIE and NEVER RELOAD on switch!
 
 const DEFAULT_WORKSPACES = [
-  { id: 'ws_general', name: 'General', icon: 'compass', color: '#a5b4fc', tabs: [] },
-  { id: 'ws_work', name: 'Work & Code', icon: 'code', color: '#86efac', tabs: [] },
-  { id: 'ws_media', name: 'Media & Social', icon: 'tv', color: '#f472b6', tabs: [] },
-  { id: 'ws_research', name: 'Research', icon: 'book', color: '#fed7aa', tabs: [] }
+  { id: 'ws_general', name: 'General', icon: 'compass', color: 'blue', hexColor: '#a5b4fc' },
+  { id: 'ws_work', name: 'Work & Code', icon: 'code', color: 'green', hexColor: '#86efac' },
+  { id: 'ws_media', name: 'Media & Social', icon: 'tv', color: 'pink', hexColor: '#f472b6' },
+  { id: 'ws_research', name: 'Research', icon: 'book', color: 'orange', hexColor: '#fed7aa' }
 ];
 
 const DEFAULT_WEB_PANELS = [
@@ -12,6 +13,21 @@ const DEFAULT_WEB_PANELS = [
   { id: 'gemini', name: 'Gemini', url: 'https://gemini.google.com', icon: 'gemini' },
   { id: 'claude', name: 'Claude', url: 'https://claude.ai', icon: 'claude' }
 ];
+
+function getChromiumColor(hexOrName) {
+  const valid = ['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange'];
+  if (valid.includes(hexOrName)) return hexOrName;
+  const map = {
+    '#a5b4fc': 'blue',
+    '#86efac': 'green',
+    '#f472b6': 'pink',
+    '#fed7aa': 'orange',
+    '#7dd3fc': 'cyan',
+    '#d8b4fe': 'purple',
+    '#fca5a5': 'red'
+  };
+  return map[hexOrName] || 'blue';
+}
 
 // Initialize default storage on install or update
 chrome.runtime.onInstalled.addListener(async () => {
@@ -33,10 +49,10 @@ chrome.runtime.onInstalled.addListener(async () => {
     updates.activeWorkspaceId = 'ws_general';
   }
   if (data.hibernationEnabled === undefined) {
-    updates.hibernationEnabled = true;
+    updates.hibernationEnabled = false; // Do NOT hibernate on switch! Workspaces are for organization.
   }
   if (data.autoHibernateMinutes === undefined) {
-    updates.autoHibernateMinutes = 30; // 30 minutes default
+    updates.autoHibernateMinutes = 0; // Disabled by default so tabs never die unless user wants
   }
   if (data.dockEnabled === undefined) {
     updates.dockEnabled = true;
@@ -58,7 +74,6 @@ chrome.runtime.onInstalled.addListener(async () => {
     await chrome.storage.local.set(updates);
   }
 
-  // Set up periodic auto-hibernation alarm
   chrome.alarms.create('auto_hibernate_check', { periodInMinutes: 5 });
 });
 
@@ -92,8 +107,8 @@ async function getState() {
   return {
     workspaces: data.workspaces || DEFAULT_WORKSPACES,
     activeWorkspaceId: data.activeWorkspaceId || 'ws_general',
-    hibernationEnabled: data.hibernationEnabled !== false,
-    autoHibernateMinutes: data.autoHibernateMinutes !== undefined ? data.autoHibernateMinutes : 30,
+    hibernationEnabled: !!data.hibernationEnabled,
+    autoHibernateMinutes: data.autoHibernateMinutes !== undefined ? data.autoHibernateMinutes : 0,
     dockEnabled: data.dockEnabled !== false,
     dockCollapsed: !!data.dockCollapsed,
     webPanels: data.webPanels || DEFAULT_WEB_PANELS,
@@ -102,7 +117,10 @@ async function getState() {
   };
 }
 
-// Core: Switch Workspace
+// ==============================================================================
+// CORE: NON-DESTRUCTIVE WORKSPACE SWITCHING (Native Chromium Tab Groups)
+// Tabs stay 100% alive in memory! No reloads, no page death!
+// ==============================================================================
 let isSwitching = false;
 async function switchWorkspace(targetWorkspaceId) {
   if (isSwitching) return;
@@ -110,79 +128,70 @@ async function switchWorkspace(targetWorkspaceId) {
 
   try {
     const state = await getState();
-    if (state.activeWorkspaceId === targetWorkspaceId) {
-      isSwitching = false;
-      return;
-    }
-
-    const currentWindow = await chrome.windows.getCurrent({ populate: true });
-    if (!currentWindow || !currentWindow.tabs) {
-      isSwitching = false;
-      return;
-    }
-
-    // 1. Save current workspace tabs
-    const currentTabs = currentWindow.tabs.map(t => ({
-      url: t.url,
-      title: t.title,
-      pinned: t.pinned,
-      active: t.active
-    })).filter(t => t.url && !t.url.startsWith('chrome-extension://'));
-
-    const updatedWorkspaces = state.workspaces.map(ws => {
-      if (ws.id === state.activeWorkspaceId) {
-        return { ...ws, tabs: currentTabs.length > 0 ? currentTabs : [{ url: 'chrome://newtab', title: 'New Tab', active: true }] };
-      }
-      return ws;
-    });
-
-    const targetWs = updatedWorkspaces.find(ws => ws.id === targetWorkspaceId);
+    const targetWs = state.workspaces.find(ws => ws.id === targetWorkspaceId);
     if (!targetWs) {
       isSwitching = false;
       return;
     }
 
-    // 2. Prepare target tabs to open
-    const tabsToOpen = (targetWs.tabs && targetWs.tabs.length > 0)
-      ? targetWs.tabs
-      : [{ url: 'chrome://newtab', title: 'New Tab', active: true }];
-
-    const oldTabIds = currentWindow.tabs.map(t => t.id);
-
-    // 3. Create target workspace tabs
-    const newTabPromises = tabsToOpen.map(async (tabData, idx) => {
-      const isInitialActive = tabData.active || idx === 0;
-      const createdTab = await chrome.tabs.create({
-        windowId: currentWindow.id,
-        url: tabData.url,
-        pinned: !!tabData.pinned,
-        active: isInitialActive
-      });
-
-      // Discard background tabs to save memory
-      if (!isInitialActive && state.hibernationEnabled && createdTab.id && !tabData.url.startsWith('chrome://')) {
-        setTimeout(() => {
-          chrome.tabs.discard(createdTab.id).catch(() => {});
-        }, 800);
-      }
-
-      return createdTab;
-    });
-
-    await Promise.all(newTabPromises);
-
-    // 4. Remove previous workspace tabs
-    if (oldTabIds.length > 0) {
-      await chrome.tabs.remove(oldTabIds).catch(() => {});
+    const currentWindow = await chrome.windows.getCurrent();
+    if (!currentWindow) {
+      isSwitching = false;
+      return;
     }
 
-    // 5. Update state
-    await chrome.storage.local.set({
-      workspaces: updatedWorkspaces,
-      activeWorkspaceId: targetWorkspaceId
-    });
+    // 1. Query all tab groups in current window
+    const groups = await chrome.tabGroups.query({ windowId: currentWindow.id });
+    const tabs = await chrome.tabs.query({ windowId: currentWindow.id });
 
-    // Notify UI
+    // 2. Find target group by title
+    let targetGroup = groups.find(g => g.title === targetWs.name);
+
+    if (!targetGroup) {
+      // Group doesn't exist yet in this window -> create it with a new tab
+      const createdTab = await chrome.tabs.create({
+        url: 'chrome://newtab',
+        windowId: currentWindow.id,
+        active: true
+      });
+      const newGroupId = await chrome.tabs.group({
+        tabIds: [createdTab.id]
+      });
+      targetGroup = await chrome.tabGroups.update(newGroupId, {
+        title: targetWs.name,
+        color: getChromiumColor(targetWs.color || targetWs.hexColor),
+        collapsed: false
+      });
+    } else {
+      // Group exists -> expand it
+      await chrome.tabGroups.update(targetGroup.id, { collapsed: false });
+
+      // Focus the first or last active tab in that group
+      const groupTabs = tabs.filter(t => t.groupId === targetGroup.id);
+      if (groupTabs.length > 0) {
+        await chrome.tabs.update(groupTabs[0].id, { active: true });
+      } else {
+        // Empty group -> add a new tab to it
+        const createdTab = await chrome.tabs.create({
+          url: 'chrome://newtab',
+          windowId: currentWindow.id,
+          active: true
+        });
+        await chrome.tabs.group({ tabIds: [createdTab.id], groupId: targetGroup.id });
+      }
+    }
+
+    // 3. Collapse all other workspace groups
+    for (const g of groups) {
+      if (g.id !== targetGroup.id) {
+        await chrome.tabGroups.update(g.id, { collapsed: true }).catch(() => {});
+      }
+    }
+
+    // 4. Update state in storage
+    await chrome.storage.local.set({ activeWorkspaceId: targetWorkspaceId });
+
+    // 5. Notify all extension views (Dock, SidePanel, New Tab)
     chrome.runtime.sendMessage({ action: 'STATE_CHANGED' }).catch(() => {});
 
   } catch (err) {
@@ -192,7 +201,60 @@ async function switchWorkspace(targetWorkspaceId) {
   }
 }
 
-// Hibernate / Discard Inactive Background Tabs
+// Automatically group newly created tabs into the active workspace's group
+chrome.tabs.onCreated.addListener(async (tab) => {
+  if (!tab.windowId || tab.url?.startsWith('chrome-extension://')) return;
+
+  try {
+    // If tab is not yet assigned to any group:
+    if (tab.groupId === chrome.tabGroups.TAB_GROUP_ID_NONE) {
+      const state = await getState();
+      const activeWs = state.workspaces.find(w => w.id === state.activeWorkspaceId);
+      if (!activeWs) return;
+
+      const groups = await chrome.tabGroups.query({ windowId: tab.windowId });
+      let activeGroup = groups.find(g => g.title === activeWs.name);
+
+      if (activeGroup) {
+        await chrome.tabs.group({ tabIds: [tab.id], groupId: activeGroup.id }).catch(() => {});
+      } else {
+        // Create the group if needed
+        const newGroupId = await chrome.tabs.group({ tabIds: [tab.id] });
+        await chrome.tabGroups.update(newGroupId, {
+          title: activeWs.name,
+          color: getChromiumColor(activeWs.color || activeWs.hexColor),
+          collapsed: false
+        });
+      }
+    }
+  } catch (err) {
+    console.error('[Aura Workspaces] Error auto-grouping tab:', err);
+  }
+});
+
+// When user clicks directly on a tab group in Brave's native tab bar to expand it:
+chrome.tabGroups.onUpdated.addListener(async (group) => {
+  if (group.collapsed === false) {
+    try {
+      const state = await getState();
+      const ws = state.workspaces.find(w => w.name === group.title);
+      if (ws && ws.id !== state.activeWorkspaceId) {
+        await chrome.storage.local.set({ activeWorkspaceId: ws.id });
+
+        // Collapse all other groups
+        const allGroups = await chrome.tabGroups.query({ windowId: group.windowId });
+        for (const g of allGroups) {
+          if (g.id !== group.id) {
+            chrome.tabGroups.update(g.id, { collapsed: true }).catch(() => {});
+          }
+        }
+        chrome.runtime.sendMessage({ action: 'STATE_CHANGED' }).catch(() => {});
+      }
+    } catch {}
+  }
+});
+
+// Hibernate / Discard Inactive Background Tabs (Manual on-demand RAM saver only)
 async function hibernateBackgroundTabs() {
   const currentWindow = await chrome.windows.getCurrent({ populate: true });
   if (!currentWindow || !currentWindow.tabs) return 0;
@@ -209,7 +271,7 @@ async function hibernateBackgroundTabs() {
   return discardedCount;
 }
 
-// Periodic Tab Auto-Hibernation
+// Periodic Tab Auto-Hibernation (Only if user explicitly enabled idle timer in settings)
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === 'auto_hibernate_check') {
     const { autoHibernateMinutes } = await chrome.storage.local.get(['autoHibernateMinutes']);
@@ -259,12 +321,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.action === 'CREATE_WORKSPACE') {
     getState().then(async (state) => {
       const id = 'ws_' + Date.now();
+      const hexColor = msg.color || '#a5b4fc';
       const newWs = {
         id: id,
         name: msg.name || 'New Workspace',
         icon: msg.icon || 'compass',
-        color: msg.color || '#a5b4fc',
-        tabs: []
+        color: getChromiumColor(hexColor),
+        hexColor: hexColor
       };
       state.workspaces.push(newWs);
       await chrome.storage.local.set({ workspaces: state.workspaces });
@@ -277,8 +340,26 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.action === 'DELETE_WORKSPACE') {
     getState().then(async (state) => {
       if (state.workspaces.length <= 1) return sendResponse(state);
+      const toDelete = state.workspaces.find(w => w.id === msg.workspaceId);
       const filtered = state.workspaces.filter(w => w.id !== msg.workspaceId);
       await chrome.storage.local.set({ workspaces: filtered });
+
+      // Close the tab group associated with this workspace
+      if (toDelete) {
+        try {
+          const currentWindow = await chrome.windows.getCurrent();
+          if (currentWindow) {
+            const groups = await chrome.tabGroups.query({ windowId: currentWindow.id });
+            const g = groups.find(grp => grp.title === toDelete.name);
+            if (g) {
+              const tabs = await chrome.tabs.query({ windowId: currentWindow.id, groupId: g.id });
+              const tabIds = tabs.map(t => t.id);
+              if (tabIds.length > 0) await chrome.tabs.remove(tabIds);
+            }
+          }
+        } catch {}
+      }
+
       if (state.activeWorkspaceId === msg.workspaceId) {
         await switchWorkspace(filtered[0].id);
       }
@@ -306,7 +387,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (chrome.sidePanel && chrome.sidePanel.open && windowId) {
         await chrome.sidePanel.open({ windowId }).catch(() => {});
       }
-      // Broadcast view change to already open side panel
       chrome.runtime.sendMessage({
         action: 'SWITCH_VIEW_DIRECT',
         view: msg.targetView,
