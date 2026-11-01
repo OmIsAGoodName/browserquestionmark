@@ -216,17 +216,71 @@ async function renderTabs() {
     row.className = `tab-row ${tab.active ? 'active-tab' : ''}`;
     row.innerHTML = `
       <span class="tab-title-text" title="${tab.title || tab.url}">${tab.title || 'Untitled'}</span>
-      <button class="tab-close" title="Close Tab">✕</button>
+      <div class="tab-actions">
+        <button class="tab-move-btn" title="Move to another workspace">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <path d="M10 14L21 3"></path>
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+          </svg>
+        </button>
+        <button class="tab-close" title="Close Tab">✕</button>
+      </div>
     `;
 
     row.onclick = (e) => {
-      if (e.target.closest('.tab-close')) return;
+      if (e.target.closest('.tab-close') || e.target.closest('.tab-move-btn') || e.target.closest('.tab-move-menu')) return;
       chrome.tabs.update(tab.id, { active: true });
     };
 
     row.querySelector('.tab-close').onclick = (e) => {
       e.stopPropagation();
       chrome.tabs.remove(tab.id).then(renderTabs);
+    };
+
+    const moveBtn = row.querySelector('.tab-move-btn');
+    moveBtn.onclick = (e) => {
+      e.stopPropagation();
+      document.querySelectorAll('.tab-move-menu').forEach(m => m.remove());
+
+      const menu = document.createElement('div');
+      menu.className = 'tab-move-menu';
+
+      const otherWorkspaces = currentState.workspaces.filter(w => w.id !== currentState.activeWorkspaceId);
+      if (otherWorkspaces.length === 0) {
+        menu.innerHTML = `<div style="padding:4px 8px;font-size:10px;color:var(--text-dim);">No other workspaces</div>`;
+      } else {
+        otherWorkspaces.forEach(ws => {
+          const item = document.createElement('div');
+          item.className = 'tab-move-item';
+          item.innerHTML = `
+            <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${ws.color || '#a5b4fc'};"></span>
+            <span>Move to ${ws.name}</span>
+          `;
+          item.onclick = (ie) => {
+            ie.stopPropagation();
+            menu.remove();
+            chrome.runtime.sendMessage({
+              action: 'MOVE_TAB_TO_WORKSPACE',
+              tabId: tab.id,
+              targetWorkspaceId: ws.id
+            }, () => {
+              renderTabs();
+            });
+          };
+          menu.appendChild(item);
+        });
+      }
+
+      moveBtn.parentElement.appendChild(menu);
+
+      const onDocClick = (de) => {
+        if (!menu.contains(de.target)) {
+          menu.remove();
+          document.removeEventListener('click', onDocClick);
+        }
+      };
+      setTimeout(() => document.addEventListener('click', onDocClick), 10);
     };
 
     tabsListEl.appendChild(row);

@@ -80,6 +80,8 @@ chrome.runtime.onInstalled.addListener(async () => {
   }
 
   await clearTabGroupsClutter();
+  const state = await getState();
+  updateContextMenus(state.workspaces, state.activeWorkspaceId);
 });
 
 // Configure Side Panel behavior
@@ -298,7 +300,10 @@ async function switchWorkspace(targetWorkspaceId, hintWindowId) {
     // 5. Clean any accidental tab group headers from top bar
     await clearTabGroupsClutter();
 
-    // 6. Notify all views (Dock, SidePanel, New Tab)
+    // 6. Update context menus
+    updateContextMenus(state.workspaces, targetWorkspaceId);
+
+    // 7. Notify all views (Dock, SidePanel, New Tab)
     chrome.runtime.sendMessage({ action: 'STATE_CHANGED' }).catch(() => {});
 
   } catch (err) {
@@ -306,6 +311,93 @@ async function switchWorkspace(targetWorkspaceId, hintWindowId) {
   } finally {
     isSwitching = false;
   }
+}
+
+// ==============================================================================
+// SHIFT / MOVE TAB TO ANOTHER WORKSPACE (WITHOUT KILLING OR RELOADING IT)
+// ==============================================================================
+async function moveTabToWorkspace(tabId, targetWorkspaceId) {
+  try {
+    const state = await getState();
+    if (state.activeWorkspaceId === targetWorkspaceId) return true;
+
+    const activeWin = await getTargetBrowserWindow();
+    if (!activeWin || !activeWin.tabs) return false;
+
+    // Check if the tab being moved is currently in the active window
+    const tabsInWin = activeWin.tabs.filter(t => t.url && !t.url.startsWith('chrome-extension://'));
+    const isOnlyTab = tabsInWin.length <= 1 && tabsInWin.some(t => t.id === tabId);
+
+    // If it's the only tab in the window, create a new tab first so window never closes!
+    if (isOnlyTab) {
+      const newTab = await chrome.tabs.create({
+        windowId: activeWin.id,
+        url: 'chrome://newtab',
+        active: true
+      });
+      const storageData = await chrome.storage.local.get(['tabWorkspaceMap']);
+      const map = storageData.tabWorkspaceMap || {};
+      map[newTab.id] = state.activeWorkspaceId;
+      await chrome.storage.local.set({ tabWorkspaceMap: map });
+    }
+
+    // Ensure Vault exists
+    const vault = await getVaultWindow(activeWin.id);
+
+    // Move the tab into the vault window without killing it!
+    await chrome.tabs.move(tabId, { windowId: vault.id, index: -1 });
+
+    // Update tab's workspace attribution in storage
+    const storageData = await chrome.storage.local.get(['tabWorkspaceMap']);
+    const map = storageData.tabWorkspaceMap || {};
+    map[tabId] = targetWorkspaceId;
+    await chrome.storage.local.set({ tabWorkspaceMap: map });
+
+    // Broadcast state changed so side panel tabs update
+    chrome.runtime.sendMessage({ action: 'STATE_CHANGED' }).catch(() => {});
+    return true;
+  } catch (err) {
+    console.error('[Aura Workspaces] Error shifting tab to workspace:', err);
+    return false;
+  }
+}
+
+// Right-Click Context Menu to Move Tab to Any Workspace
+function updateContextMenus(workspaces, activeWorkspaceId) {
+  if (!chrome.contextMenus) return;
+  try {
+    chrome.contextMenus.removeAll(() => {
+      chrome.contextMenus.create({
+        id: 'move_tab_parent',
+        title: 'Move Tab to Workspace',
+        contexts: ['page', 'action']
+      });
+
+      workspaces.forEach(ws => {
+        chrome.contextMenus.create({
+          id: `move_to_${ws.id}`,
+          parentId: 'move_tab_parent',
+          title: `${ws.name}${ws.id === activeWorkspaceId ? ' (Current)' : ''}`,
+          contexts: ['page', 'action']
+        });
+      });
+    });
+  } catch (err) {
+    console.warn('Context menu error:', err);
+  }
+}
+
+// Handle Context Menu item click
+if (chrome.contextMenus && chrome.contextMenus.onClicked) {
+  chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+    if (info.menuItemId.startsWith('move_to_') && tab) {
+      const targetWsId = info.menuItemId.replace('move_to_', '');
+      const state = await getState();
+      if (targetWsId !== state.activeWorkspaceId) {
+        await moveTabToWorkspace(tab.id, targetWsId);
+      }
+    }
+  });
 }
 
 // Track new tabs created in active window
@@ -426,6 +518,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await switchWorkspace(filtered[0].id, senderWinId);
       }
       sendResponse(await getState());
+    });
+    return true;
+  }
+
+  if (msg.action === 'MOVE_TAB_TO_WORKSPACE') {
+    moveTabToWorkspace(msg.tabId, msg.targetWorkspaceId).then(success => {
+      sendResponse({ success });
     });
     return true;
   }
