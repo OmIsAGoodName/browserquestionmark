@@ -187,7 +187,16 @@ async function renderTabs() {
     activeWsNameEl.textContent = `${activeWs.name} Tabs`;
   }
 
-  const currentWindow = await chrome.windows.getCurrent({ populate: true });
+  let currentWindow = null;
+  try {
+    currentWindow = await chrome.windows.getLastFocused({ populate: true, windowTypes: ['normal'] });
+  } catch {}
+  if (!currentWindow || !currentWindow.tabs) {
+    try {
+      const allWins = await chrome.windows.getAll({ populate: true, windowTypes: ['normal'] });
+      currentWindow = allWins[0];
+    } catch {}
+  }
   if (!currentWindow || !currentWindow.tabs) return;
 
   const wsTabs = currentWindow.tabs.filter(tab => tab.url && !tab.url.startsWith('chrome-extension://'));
@@ -456,8 +465,12 @@ if (btnHibernate) {
 
 // Create new tab in active workspace
 if (btnCreateTab) {
-  btnCreateTab.onclick = () => {
-    chrome.tabs.create({ url: 'chrome://newtab' }).then(renderTabs);
+  btnCreateTab.onclick = async () => {
+    let win = null;
+    try {
+      win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] });
+    } catch {}
+    chrome.tabs.create({ url: 'chrome://newtab', windowId: win?.id }).then(renderTabs);
   };
 }
 

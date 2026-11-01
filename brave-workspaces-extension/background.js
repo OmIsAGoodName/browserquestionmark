@@ -14,9 +14,6 @@ const DEFAULT_WEB_PANELS = [
   { id: 'claude', name: 'Claude', url: 'https://claude.ai', icon: 'claude' }
 ];
 
-// In-memory mapping of workspaceId -> array of tab IDs
-let workspaceTabMap = {};
-
 // Clean up any leftover Tab Groups so the top tab bar is 100% clean
 async function clearTabGroupsClutter() {
   try {
@@ -25,8 +22,13 @@ async function clearTabGroupsClutter() {
     if (groupedIds.length > 0) {
       await chrome.tabs.ungroup(groupedIds).catch(() => {});
     }
-  } catch {}
+  } catch (err) {
+    console.warn('Tab group cleanup warning:', err);
+  }
 }
+
+// Clean immediately on script boot
+clearTabGroupsClutter();
 
 // Initialize default storage on install or update
 chrome.runtime.onInstalled.addListener(async () => {
@@ -39,7 +41,8 @@ chrome.runtime.onInstalled.addListener(async () => {
     'dockCollapsed',
     'webPanels',
     'activeWebPanelId',
-    'activeView'
+    'activeView',
+    'tabWorkspaceMap'
   ]);
 
   const updates = {};
@@ -68,12 +71,14 @@ chrome.runtime.onInstalled.addListener(async () => {
   if (!data.activeView) {
     updates.activeView = 'workspaces';
   }
+  if (!data.tabWorkspaceMap) {
+    updates.tabWorkspaceMap = {};
+  }
 
   if (Object.keys(updates).length > 0) {
     await chrome.storage.local.set(updates);
   }
 
-  // Clear any existing tab group headers from previous session
   await clearTabGroupsClutter();
 });
 
@@ -114,16 +119,35 @@ async function getState() {
   };
 }
 
+// Robust target browser window finder (works across service worker, sidepanel, and commands)
+async function getTargetBrowserWindow(hintWindowId) {
+  if (hintWindowId) {
+    try {
+      const win = await chrome.windows.get(hintWindowId, { populate: true });
+      if (win && win.type === 'normal') return win;
+    } catch {}
+  }
+  try {
+    const win = await chrome.windows.getLastFocused({ populate: true, windowTypes: ['normal'] });
+    if (win) return win;
+  } catch {}
+  try {
+    const allWins = await chrome.windows.getAll({ populate: true, windowTypes: ['normal'] });
+    if (allWins && allWins.length > 0) return allWins[0];
+  } catch {}
+  return null;
+}
+
 // ==============================================================================
 // BACKGROUND VAULT WINDOW
 // Keeps inactive workspace tabs alive in memory without any tab-bar clutter!
 // ==============================================================================
 let vaultWindowId = null;
 
-async function getVaultWindow() {
-  if (vaultWindowId) {
+async function getVaultWindow(activeWinId) {
+  if (vaultWindowId && vaultWindowId !== activeWinId) {
     try {
-      const win = await chrome.windows.get(vaultWindowId);
+      const win = await chrome.windows.get(vaultWindowId, { populate: true });
       if (win) return win;
     } catch {
       vaultWindowId = null;
@@ -131,9 +155,9 @@ async function getVaultWindow() {
   }
 
   const data = await chrome.storage.local.get(['vaultWindowId']);
-  if (data.vaultWindowId) {
+  if (data.vaultWindowId && data.vaultWindowId !== activeWinId) {
     try {
-      const win = await chrome.windows.get(data.vaultWindowId);
+      const win = await chrome.windows.get(data.vaultWindowId, { populate: true });
       if (win) {
         vaultWindowId = win.id;
         return win;
@@ -184,64 +208,68 @@ async function moveTabsSafely(tabIds, targetWindowId) {
 // Tabs NEVER reload, NEVER die, and top tab bar has ZERO groups clutter!
 // ==============================================================================
 let isSwitching = false;
-async function switchWorkspace(targetWorkspaceId) {
+async function switchWorkspace(targetWorkspaceId, hintWindowId) {
   if (isSwitching) return;
   isSwitching = true;
 
   try {
     const state = await getState();
-    if (state.activeWorkspaceId === targetWorkspaceId && workspaceTabMap[targetWorkspaceId]?.length > 0) {
+    const activeWin = await getTargetBrowserWindow(hintWindowId);
+    if (!activeWin || !activeWin.tabs) {
+      console.error('[Aura] Could not find active normal browser window');
       isSwitching = false;
       return;
     }
 
-    const currentWindow = await chrome.windows.getCurrent({ populate: true });
-    if (!currentWindow || !currentWindow.tabs) {
+    if (state.activeWorkspaceId === targetWorkspaceId) {
       isSwitching = false;
       return;
     }
 
     // Save active window ID
-    await chrome.storage.local.set({ activeWindowId: currentWindow.id });
+    await chrome.storage.local.set({ activeWindowId: activeWin.id });
+
+    // Get current tabWorkspaceMap from persistent storage
+    const storageData = await chrome.storage.local.get(['tabWorkspaceMap']);
+    let tabWorkspaceMap = storageData.tabWorkspaceMap || {};
 
     // Ensure Vault window exists
-    const vault = await getVaultWindow();
+    const vault = await getVaultWindow(activeWin.id);
 
-    // 1. Collect currently open tabs in active window (excluding internal extensions)
-    const currentTabs = currentWindow.tabs.filter(t => t.url && !t.url.startsWith('chrome-extension://'));
+    // 1. Identify currently open tabs in active window (excluding internal extensions)
+    const currentTabs = activeWin.tabs.filter(t => t.url && !t.url.startsWith('chrome-extension://'));
     const currentTabIds = currentTabs.map(t => t.id);
 
-    // Track tabs of the workspace we are leaving
-    workspaceTabMap[state.activeWorkspaceId] = currentTabIds;
+    // Attribute all currently open tabs to the workspace we are leaving
+    for (const t of currentTabs) {
+      tabWorkspaceMap[t.id] = state.activeWorkspaceId;
+    }
 
-    // Save URLs to persistent storage for disaster recovery / browser restarts
-    const updatedWorkspaces = state.workspaces.map(ws => {
-      if (ws.id === state.activeWorkspaceId) {
-        return {
-          ...ws,
-          tabs: currentTabs.map(t => ({ url: t.url, title: t.title, pinned: t.pinned, active: t.active }))
-        };
-      }
-      return ws;
-    });
+    // 2. Query all tabs in Vault window to find target workspace's tabs
+    let vaultTabs = [];
+    try {
+      const vWin = await chrome.windows.get(vault.id, { populate: true });
+      vaultTabs = vWin.tabs || [];
+    } catch {}
 
-    // 2. Prepare target workspace tabs
-    const targetTabIds = workspaceTabMap[targetWorkspaceId] || [];
+    const targetTabsInVault = vaultTabs.filter(t => tabWorkspaceMap[t.id] === targetWorkspaceId);
+    const targetTabIds = targetTabsInVault.map(t => t.id);
+
     let movedTargetIds = [];
-
     if (targetTabIds.length > 0) {
       // Move target tabs from Vault window back into the Active window
-      movedTargetIds = await moveTabsSafely(targetTabIds, currentWindow.id);
+      movedTargetIds = await moveTabsSafely(targetTabIds, activeWin.id);
     }
 
     // If target workspace has no tabs yet, create a fresh new tab in active window
     if (movedTargetIds.length === 0) {
       const createdTab = await chrome.tabs.create({
-        windowId: currentWindow.id,
+        windowId: activeWin.id,
         url: 'chrome://newtab',
         active: true
       });
       movedTargetIds = [createdTab.id];
+      tabWorkspaceMap[createdTab.id] = targetWorkspaceId;
     }
 
     // Focus the target tab
@@ -254,19 +282,16 @@ async function switchWorkspace(targetWorkspaceId) {
       await moveTabsSafely(currentTabIds, vault.id);
     }
 
-    // Update in-memory map
-    workspaceTabMap[targetWorkspaceId] = movedTargetIds;
-
-    // 4. Update state in storage
+    // 4. Update state and tabWorkspaceMap in storage
     await chrome.storage.local.set({
-      workspaces: updatedWorkspaces,
-      activeWorkspaceId: targetWorkspaceId
+      activeWorkspaceId: targetWorkspaceId,
+      tabWorkspaceMap: tabWorkspaceMap
     });
 
-    // Clear any accidental tab group headers from top bar
+    // 5. Clean any accidental tab group headers from top bar
     await clearTabGroupsClutter();
 
-    // 5. Notify all views
+    // 6. Notify all views (Dock, SidePanel, New Tab)
     chrome.runtime.sendMessage({ action: 'STATE_CHANGED' }).catch(() => {});
 
   } catch (err) {
@@ -279,20 +304,21 @@ async function switchWorkspace(targetWorkspaceId) {
 // Track new tabs created in active window
 chrome.tabs.onCreated.addListener(async (tab) => {
   if (!tab.windowId || tab.url?.startsWith('chrome-extension://')) return;
-  const data = await chrome.storage.local.get(['activeWindowId', 'activeWorkspaceId']);
+  const data = await chrome.storage.local.get(['activeWindowId', 'activeWorkspaceId', 'tabWorkspaceMap']);
   if (data.activeWindowId && tab.windowId === data.activeWindowId) {
     const wsId = data.activeWorkspaceId || 'ws_general';
-    if (!workspaceTabMap[wsId]) workspaceTabMap[wsId] = [];
-    if (!workspaceTabMap[wsId].includes(tab.id)) {
-      workspaceTabMap[wsId].push(tab.id);
-    }
+    const map = data.tabWorkspaceMap || {};
+    map[tab.id] = wsId;
+    chrome.storage.local.set({ tabWorkspaceMap: map });
   }
 });
 
 // Clean up closed tabs from workspace map
-chrome.tabs.onRemoved.addListener((tabId) => {
-  for (const wsId in workspaceTabMap) {
-    workspaceTabMap[wsId] = (workspaceTabMap[wsId] || []).filter(id => id !== tabId);
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  const data = await chrome.storage.local.get(['tabWorkspaceMap']);
+  if (data.tabWorkspaceMap && data.tabWorkspaceMap[tabId]) {
+    delete data.tabWorkspaceMap[tabId];
+    chrome.storage.local.set({ tabWorkspaceMap: data.tabWorkspaceMap });
   }
 });
 
@@ -308,7 +334,7 @@ chrome.windows.onRemoved.addListener(async (closedWinId) => {
 
 // On-demand RAM Hibernation
 async function hibernateBackgroundTabs() {
-  const currentWindow = await chrome.windows.getCurrent({ populate: true });
+  const currentWindow = await getTargetBrowserWindow();
   if (!currentWindow || !currentWindow.tabs) return 0;
 
   let count = 0;
@@ -337,13 +363,15 @@ chrome.commands.onCommand.addListener(async (command) => {
 
 // Handle IPC Messages
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  const senderWinId = (sender && sender.tab && sender.tab.windowId) || null;
+
   if (msg.action === 'GET_STATE') {
     getState().then(sendResponse);
     return true;
   }
 
   if (msg.action === 'SWITCH_WORKSPACE') {
-    switchWorkspace(msg.workspaceId).then(() => {
+    switchWorkspace(msg.workspaceId, senderWinId).then(() => {
       getState().then(sendResponse);
     });
     return true;
@@ -361,7 +389,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       };
       state.workspaces.push(newWs);
       await chrome.storage.local.set({ workspaces: state.workspaces });
-      await switchWorkspace(id);
+      await switchWorkspace(id, senderWinId);
       sendResponse(await getState());
     });
     return true;
@@ -371,15 +399,24 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     getState().then(async (state) => {
       if (state.workspaces.length <= 1) return sendResponse(state);
       const filtered = state.workspaces.filter(w => w.id !== msg.workspaceId);
-      const tabIdsToDelete = workspaceTabMap[msg.workspaceId] || [];
+
+      // Clean up tabWorkspaceMap
+      const storageData = await chrome.storage.local.get(['tabWorkspaceMap']);
+      const tabWorkspaceMap = storageData.tabWorkspaceMap || {};
+      const tabIdsToDelete = [];
+      for (const tid in tabWorkspaceMap) {
+        if (tabWorkspaceMap[tid] === msg.workspaceId) {
+          tabIdsToDelete.push(parseInt(tid, 10));
+          delete tabWorkspaceMap[tid];
+        }
+      }
       if (tabIdsToDelete.length > 0) {
         chrome.tabs.remove(tabIdsToDelete).catch(() => {});
       }
-      delete workspaceTabMap[msg.workspaceId];
 
-      await chrome.storage.local.set({ workspaces: filtered });
+      await chrome.storage.local.set({ workspaces: filtered, tabWorkspaceMap: tabWorkspaceMap });
       if (state.activeWorkspaceId === msg.workspaceId) {
-        await switchWorkspace(filtered[0].id);
+        await switchWorkspace(filtered[0].id, senderWinId);
       }
       sendResponse(await getState());
     });
@@ -401,9 +438,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (msg.targetWebPanel) {
         await chrome.storage.local.set({ activeWebPanelId: msg.targetWebPanel });
       }
-      const windowId = (sender.tab && sender.tab.windowId) || (await chrome.windows.getCurrent()).id;
-      if (chrome.sidePanel && chrome.sidePanel.open && windowId) {
-        await chrome.sidePanel.open({ windowId }).catch(() => {});
+      const win = await getTargetBrowserWindow(senderWinId);
+      if (chrome.sidePanel && chrome.sidePanel.open && win) {
+        await chrome.sidePanel.open({ windowId: win.id }).catch(() => {});
       }
       chrome.runtime.sendMessage({
         action: 'SWITCH_VIEW_DIRECT',
